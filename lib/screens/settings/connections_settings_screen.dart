@@ -59,7 +59,10 @@ class ConnectionsSettingsScreen extends StatelessWidget {
                   final active = context.read<ActiveProfileProvider>().active;
                   // Signing in always covers the navigation (Feature 76).
                   unawaited(
-                    pushFullScreen(context, MaterialPageRoute(builder: (_) => AddConnectionScreen(targetProfile: active))),
+                    pushFullScreen(
+                      context,
+                      MaterialPageRoute(builder: (_) => AddConnectionScreen(targetProfile: active)),
+                    ),
                   );
                 },
               ),

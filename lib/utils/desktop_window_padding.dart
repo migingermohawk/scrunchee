@@ -35,9 +35,7 @@ class DesktopAppBarHelper {
   static List<Widget>? buildAdjustedActions(List<Widget>? actions) {
     if (!Platform.isAndroid) return actions;
     // On TV the clock ends the bar (as on Home).
-    final spacer = PlatformDetector.isTV()
-        ? const TvClock()
-        : const SizedBox(width: DesktopWindowPadding.mobileRight);
+    final spacer = PlatformDetector.isTV() ? const TvClock() : const SizedBox(width: DesktopWindowPadding.mobileRight);
     return actions != null ? [...actions, spacer] : [spacer];
   }
 

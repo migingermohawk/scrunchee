@@ -110,17 +110,3 @@ class TraktComment {
 
   Map<String, dynamic> toJson() => _$TraktCommentToJson(this);
 }
-
-/// (BACKLOG-U4 follow-up, requested 2026-09-02: "can we prioratise englsh
-/// comments") — puts English-language comments first, preserving Trakt's
-/// own sort order within each group (a stable partition, not a re-sort).
-/// Comments with no [TraktComment.language] tag (Trakt doesn't always
-/// detect one) are treated as English rather than pushed to the back —
-/// assuming "untagged" means "foreign" would bury comments for no reason.
-extension TraktCommentListPrioritization on List<TraktComment> {
-  List<TraktComment> prioritizingEnglish() {
-    final english = where((c) => c.language == null || c.language == 'en').toList();
-    final other = where((c) => c.language != null && c.language != 'en').toList();
-    return [...english, ...other];
-  }
-}

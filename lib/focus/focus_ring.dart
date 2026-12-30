@@ -162,9 +162,7 @@ class _FocusRingRowState extends State<FocusRingRow> {
     final keyboard = FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     // A mouse over the row shows the same ring as keyboard focus, as on TV, instead of Material's
     // faint hover wash (Windows feedback, 2026-11-08).
-    return HoverBuilder(
-      builder: (context, hovering) => _ring(theme, show: (_focused && keyboard) || hovering),
-    );
+    return HoverBuilder(builder: (context, hovering) => _ring(theme, show: (_focused && keyboard) || hovering));
   }
 
   Widget _ring(ThemeData theme, {required bool show}) {

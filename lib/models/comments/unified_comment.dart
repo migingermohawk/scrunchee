@@ -190,6 +190,15 @@ class UnifiedComment {
 extension UnifiedCommentListSort on List<UnifiedComment> {
   List<UnifiedComment> sortedByDateDesc() => [...this]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
+  /// English comments first, then the rest, keeping the order within each
+  /// group: the title page only has room for a few. Only Trakt says what
+  /// language a comment is in, and not always, so one without a language
+  /// counts as English.
+  List<UnifiedComment> englishFirst() {
+    bool isEnglish(UnifiedComment c) => (c.rawTrakt?.language ?? 'en') == 'en';
+    return [...where(isEnglish), ...where((c) => !isEnglish(c))];
+  }
+
   /// Clusters comments by [CommentSource] (Trakt, then TMDB, then scrob —
   /// stable enum declaration order), each group internally newest-first —
   /// the View All screen's "Group by source" sort option.

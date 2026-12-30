@@ -84,7 +84,6 @@ const _tmdbBackdropBase = 'https://image.tmdb.org/t/p/w780';
 // use for their own (server-image, not TMDB) full-screen art.
 const _tmdbHeroBackdropBase = 'https://image.tmdb.org/t/p/w1280';
 const _tmdbProfileBase = 'https://image.tmdb.org/t/p/w185';
-const _tmdbLogoBase = 'https://image.tmdb.org/t/p/w154';
 
 // BACKLOG-Y11: raw keys used to round-trip a genre/studio/cast-member's real
 // id through the synthetic MediaItems fed to the shared rail engine

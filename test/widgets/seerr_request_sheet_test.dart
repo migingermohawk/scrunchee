@@ -140,7 +140,11 @@ void main() {
                     body: Builder(
                       builder: (context) => ElevatedButton(
                         onPressed: () async {
-                          result = await showSeerrRequestSheet(context, item: tvShow, seasons: const [season1, season2]);
+                          result = await showSeerrRequestSheet(
+                            context,
+                            item: tvShow,
+                            seasons: const [season1, season2],
+                          );
                         },
                         child: const Text('title page'),
                       ),

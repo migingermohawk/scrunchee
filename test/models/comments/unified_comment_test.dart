@@ -4,7 +4,7 @@ import 'package:scrunchee/models/scrob/scrob_comment.dart';
 import 'package:scrunchee/models/tmdb/tmdb_review.dart';
 import 'package:scrunchee/models/trakt/trakt_comment.dart';
 
-TraktComment _trakt({required int id, required String createdAt, int? userRating}) => TraktComment(
+TraktComment _trakt({required int id, required String createdAt, int? userRating, String? language}) => TraktComment(
   id: id,
   parentId: 0,
   createdAt: createdAt,
@@ -14,6 +14,7 @@ TraktComment _trakt({required int id, required String createdAt, int? userRating
   replies: 0,
   likes: 0,
   userRating: userRating,
+  language: language,
   user: const TraktCommentUser(username: 'traktuser', ids: TraktCommentUserIds()),
 );
 
@@ -129,5 +130,35 @@ void main() {
       final grouped = mixed.groupedBySource();
       expect(grouped.map((c) => c.source), [CommentSource.trakt, CommentSource.tmdb, CommentSource.scrob]);
     });
+  });
+
+  group('englishFirst', () {
+    UnifiedComment trakt(int id, {String? language}) =>
+        UnifiedComment.fromTrakt(_trakt(id: id, createdAt: '2026-01-01T00:00:00.000Z', language: language));
+    List<String> ids(List<UnifiedComment> comments) => comments.map((c) => c.id).toList();
+
+    test('puts other languages after English, keeping the order within each', () {
+      final comments = [
+        trakt(1, language: 'fr'),
+        trakt(2, language: 'en'),
+        trakt(3, language: 'de'),
+        trakt(4, language: 'en'),
+      ];
+      expect(ids(comments.englishFirst()), ['2', '4', '1', '3']);
+    });
+
+    test('a comment without a language counts as English, whatever its source', () {
+      final review = UnifiedComment.fromTmdb(
+        TmdbReview(id: 'r1', authorDisplayName: 'B', content: 'ok', createdAt: DateTime.utc(2026)),
+      );
+      expect(ids([trakt(1, language: 'fr'), trakt(2), review, trakt(3, language: 'en')].englishFirst()), [
+        '2',
+        'r1',
+        '3',
+        '1',
+      ]);
+    });
+
+    test('handles an empty list', () => expect(<UnifiedComment>[].englishFirst(), isEmpty));
   });
 }

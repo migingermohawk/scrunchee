@@ -29,10 +29,7 @@ void main() {
       MaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => showLoadingDialog(context),
-              child: const Text('Open'),
-            ),
+            body: TextButton(onPressed: () => showLoadingDialog(context), child: const Text('Open')),
           ),
         ),
       ),

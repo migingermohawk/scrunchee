@@ -349,7 +349,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(seerr.newReleasesWidened, containsAllInOrder([false, true]));
-    final hub = tester.widget<HubRowList>(find.byType(HubRowList)).hubs.firstWhere((h) => h.id == 'landing:newReleases');
+    final hub = tester
+        .widget<HubRowList>(find.byType(HubRowList))
+        .hubs
+        .firstWhere((h) => h.id == 'landing:newReleases');
     expect(hub.items.length, 8);
   });
 }

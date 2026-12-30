@@ -56,7 +56,8 @@ JNIEXPORT void JNICALL Java_com_migingermohawk_scrunchee_libass_Ass_nativeAssAdd
   }
 }
 
-JNIEXPORT void JNICALL Java_com_migingermohawk_scrunchee_libass_Ass_nativeAssDeinit(JNIEnv* env, jclass clazz, jlong ass) {
+JNIEXPORT void JNICALL
+Java_com_migingermohawk_scrunchee_libass_Ass_nativeAssDeinit(JNIEnv* env, jclass clazz, jlong ass) {
   if (ass) {
     ass_library_done((ASS_Library*)ass);
   }
@@ -686,7 +687,8 @@ static EGLint gFtPresentName = EGL_DISPLAY_PRESENT_TIME_ANDROID;
 // Probes the extension on the currently-current draw surface and enables capture.
 // Re-resolves the display/surface each call so surface recreation is handled.
 // Returns one of the FT_* codes above.
-JNIEXPORT jint JNICALL Java_com_migingermohawk_scrunchee_libass_AssFrameTimestamps_nativeInit(JNIEnv* env, jclass clazz) {
+JNIEXPORT jint JNICALL
+Java_com_migingermohawk_scrunchee_libass_AssFrameTimestamps_nativeInit(JNIEnv* env, jclass clazz) {
   gFtSurface = EGL_NO_SURFACE;
   EGLDisplay dpy = eglGetCurrentDisplay();
   EGLSurface surf = eglGetCurrentSurface(EGL_DRAW);
@@ -747,8 +749,8 @@ Java_com_migingermohawk_scrunchee_libass_AssFrameTimestamps_nativeGetNextFrameId
 
 // Present (or composition) time for frameId (System.nanoTime() domain), or the
 // PENDING(-2)/INVALID(-1) sentinels. Reported a few frames after the swap.
-JNIEXPORT jlong JNICALL
-Java_com_migingermohawk_scrunchee_libass_AssFrameTimestamps_nativeGetDisplayPresentTime(JNIEnv* env, jclass clazz, jlong frameId) {
+JNIEXPORT jlong JNICALL Java_com_migingermohawk_scrunchee_libass_AssFrameTimestamps_nativeGetDisplayPresentTime(
+    JNIEnv* env, jclass clazz, jlong frameId) {
   if (pEglGetFrameTimestamps == NULL || gFtSurface == EGL_NO_SURFACE) return EGL_TIMESTAMP_INVALID_ANDROID;
   const EGLint names[1] = {gFtPresentName};
   EGLnsecsANDROID values[1] = {0};

@@ -293,9 +293,9 @@ void main() {
         LinuxUpdateInstallerService.stageArchive(tarPath, installDir: installDir),
         throwsA(isA<UpdateInstallerRejected>().having((e) => e.reason, 'reason', 'bad_archive')),
       );
-      final leftovers = installDir
-          .listSync()
-          .where((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last.startsWith('.scrunchee-update-'));
+      final leftovers = installDir.listSync().where(
+        (e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last.startsWith('.scrunchee-update-'),
+      );
       expect(leftovers, isEmpty);
     });
   });

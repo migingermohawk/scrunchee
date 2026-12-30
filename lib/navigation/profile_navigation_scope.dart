@@ -36,6 +36,7 @@ class ProfileNavigationRegistry {
     navigator?.popUntil((route) => route.isFirst);
     currentTabNavigator?.call()?.popToFirst();
   }
+
   ScaffoldMessengerState? get mainScaffoldMessenger => _mainScaffoldMessengerKey?.currentState;
 
   void attachNavigator(GlobalKey<NavigatorState> key) {

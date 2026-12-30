@@ -77,8 +77,9 @@ class LinuxUpdateInstallerService {
 
   /// Picks the matching Linux self-update asset for the current packaging
   /// mode (`.AppImage` when running as an AppImage, `.tar.gz` otherwise).
-  static Map<String, dynamic>? findUpdateAsset(List<dynamic> assets, {String? archSuffix}) =>
-      isAppImage ? findAppImageAsset(assets, archSuffix: archSuffix) : findPortableAsset(assets, archSuffix: archSuffix);
+  static Map<String, dynamic>? findUpdateAsset(List<dynamic> assets, {String? archSuffix}) => isAppImage
+      ? findAppImageAsset(assets, archSuffix: archSuffix)
+      : findPortableAsset(assets, archSuffix: archSuffix);
 
   /// Plain `.tar.gz` filename check so the release asset name cannot traverse
   /// outside the temporary `updates/` folder.
@@ -277,8 +278,7 @@ class LinuxUpdateInstallerService {
       }
 
       final nested = Directory('${extractDir.path}/scrunchee');
-      final bundleRoot =
-          await nested.exists() && await File('${nested.path}/scrunchee').exists() ? nested : extractDir;
+      final bundleRoot = await nested.exists() && await File('${nested.path}/scrunchee').exists() ? nested : extractDir;
 
       final binary = File('${bundleRoot.path}/scrunchee');
       final dataDir = Directory('${bundleRoot.path}/data');

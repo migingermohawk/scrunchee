@@ -53,9 +53,8 @@ class ScrobPicturesProvider extends ChangeNotifier {
   String _jellyfinBaseUrl = '';
   String _jellyfinToken = '';
 
-  EnumPref<ScrobPictureMode> get _pref => _profileId == null
-      ? SettingsService.scrobPictureMode
-      : SettingsService.scrobPictureModeForProfile(_profileId);
+  EnumPref<ScrobPictureMode> get _pref =>
+      _profileId == null ? SettingsService.scrobPictureMode : SettingsService.scrobPictureModeForProfile(_profileId);
 
   ScrobPictureMode get mode => _mode?.value ?? ScrobPictureMode.always;
 

@@ -10,11 +10,8 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: StatefulBuilder(
-            builder: (context, setState) => StarRatingPicker(
-              value: value,
-              autofocus: true,
-              onChanged: (v) => setState(() => value = v),
-            ),
+            builder: (context, setState) =>
+                StarRatingPicker(value: value, autofocus: true, onChanged: (v) => setState(() => value = v)),
           ),
         ),
       ),

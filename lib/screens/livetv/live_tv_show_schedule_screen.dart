@@ -203,7 +203,10 @@ class _ScheduleListTile extends StatelessWidget {
 
   String _formatAbsoluteTime(DateTime start, DateTime now, {required bool is24Hour}) {
     final time = formatClockTime(start, is24Hour: is24Hour);
-    return t.liveTv.dayAtTime(day: formatRelativeDayLabel(start, now: now), time: time);
+    return t.liveTv.dayAtTime(
+      day: formatRelativeDayLabel(start, now: now),
+      time: time,
+    );
   }
 
   @override

@@ -126,9 +126,11 @@ class TraktCommentsSectionState extends State<TraktCommentsSection> {
   void initState() {
     super.initState();
     final provider = context.read<CommentsProvider>();
+    // Ordered here, not in build, so a comment posted from this page stays in
+    // front whatever its language. "View All" keeps the order picked there.
     unawaited(
       provider.fetchComments(ids: widget.ids, isShow: widget.isShow).then((result) {
-        if (mounted) setState(() => _comments = result);
+        if (mounted) setState(() => _comments = result.englishFirst());
       }),
     );
   }

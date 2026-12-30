@@ -62,7 +62,11 @@ void main() {
         expect(request.url.path, '/api/v1/repos/scrunchee/scrunchee-dev/issues');
         capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
-          jsonEncode({'id': 99, 'number': 7, 'html_url': 'https://forgejo.example.com/scrunchee/scrunchee-dev/issues/7'}),
+          jsonEncode({
+            'id': 99,
+            'number': 7,
+            'html_url': 'https://forgejo.example.com/scrunchee/scrunchee-dev/issues/7',
+          }),
           201,
           headers: {'content-type': 'application/json'},
         );

@@ -347,22 +347,3 @@ final RegExp _trailingHomeUserUuidPattern = RegExp(
 String jellyfinUserProfileId({required String serverMachineId, required String jellyfinUserId}) {
   return 'jellyfin-user-$serverMachineId-$jellyfinUserId';
 }
-
-/// Jellyfin user ids are plain 32-char hex UUIDs (no dashes), so — unlike
-/// Plex's dashed-or-16-hex home-user uuids — there's no ambiguity requiring
-/// a trailing-anchor regex: split on the last hyphen before a 32-hex-char
-/// tail.
-final RegExp _trailingJellyfinUserIdPattern = RegExp(r'-([0-9a-fA-F]{32})$');
-
-/// Inverse of [jellyfinUserProfileId]. Returns `null` if [id] doesn't match
-/// the `jellyfin-user-{serverMachineId}-{jellyfinUserId}` shape.
-({String serverMachineId, String jellyfinUserId})? parseJellyfinUserProfileId(String id) {
-  const prefix = 'jellyfin-user-';
-  if (!id.startsWith(prefix)) return null;
-  final rest = id.substring(prefix.length);
-  final match = _trailingJellyfinUserIdPattern.firstMatch(rest);
-  if (match == null) return null;
-  final serverMachineId = rest.substring(0, match.start);
-  if (serverMachineId.isEmpty) return null;
-  return (serverMachineId: serverMachineId, jellyfinUserId: match.group(1)!);
-}

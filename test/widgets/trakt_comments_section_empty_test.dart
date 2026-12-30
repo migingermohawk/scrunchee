@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:scrunchee/i18n/strings.g.dart';
 import 'package:scrunchee/models/comments/unified_comment.dart';
+import 'package:scrunchee/models/trakt/trakt_comment.dart';
 import 'package:scrunchee/models/trakt/trakt_ids.dart';
 import 'package:scrunchee/providers/comments_provider.dart';
 import 'package:scrunchee/providers/trakt_account_provider.dart';
@@ -126,5 +127,30 @@ void main() {
       expect(find.text('Comment by Profile 2.'), findsOneWidget);
       expect(key.currentState!.hasNothingToFocus, isFalse);
     });
+  });
+
+  // The row holds five, so without this newer comments in other languages
+  // would leave no room for an English one.
+  testWidgets('an older English comment comes before newer ones in other languages', (tester) async {
+    TvDetectionService.debugSetTVOverride(true);
+    UnifiedComment trakt(int day, String language) => UnifiedComment.fromTrakt(
+      TraktComment(
+        id: day,
+        parentId: 0,
+        createdAt: '2026-01-0${day}T00:00:00.000Z',
+        comment: 'Day $day in $language',
+        spoiler: false,
+        review: false,
+        replies: 0,
+        likes: 0,
+        language: language,
+        user: const TraktCommentUser(username: 'user', ids: TraktCommentUserIds()),
+      ),
+    );
+    await pump(tester, [for (var day = 7; day > 1; day--) trakt(day, 'fr'), trakt(1, 'en')]);
+
+    final english = find.text('Day 1 in en');
+    expect(english, findsOneWidget);
+    expect(tester.getTopLeft(english).dx, lessThan(tester.getTopLeft(find.text('Day 7 in fr')).dx));
   });
 }

@@ -237,7 +237,9 @@ void main() {
       LogRedactionManager.registerToken('TOKEN_VALUE');
       LogRedactionManager.registerServerUrl('https://plex.example.com');
       LogRedactionManager.registerCustomValue('CUSTOM');
-      final result = LogRedactionManager.redact('TOKEN_VALUE host=https://plex.example.com extra=CUSTOM ip=198.51.100.1');
+      final result = LogRedactionManager.redact(
+        'TOKEN_VALUE host=https://plex.example.com extra=CUSTOM ip=198.51.100.1',
+      );
       expect(result.contains('TOKEN_VALUE'), isFalse);
       expect(result.contains('plex.example.com'), isFalse);
       expect(result.contains('CUSTOM'), isFalse);

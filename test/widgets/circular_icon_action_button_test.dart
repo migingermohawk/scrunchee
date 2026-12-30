@@ -23,9 +23,9 @@ void main() {
   tearDown(() => TvDetectionService.debugSetTVOverride(null));
 
   Color? circleColor(WidgetTester tester) {
-    final circle = tester.widgetList<Container>(find.byType(Container)).firstWhere(
-      (c) => c.decoration is BoxDecoration && (c.decoration! as BoxDecoration).shape == BoxShape.circle,
-    );
+    final circle = tester
+        .widgetList<Container>(find.byType(Container))
+        .firstWhere((c) => c.decoration is BoxDecoration && (c.decoration! as BoxDecoration).shape == BoxShape.circle);
     return (circle.decoration! as BoxDecoration).color;
   }
 

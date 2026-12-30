@@ -73,10 +73,7 @@ void showLoadingDialog(BuildContext context, {String? message}) {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Center(child: CircularProgressIndicator()),
-            if (message != null) ...[
-              const SizedBox(height: 16),
-              Text(message, textAlign: TextAlign.center),
-            ],
+            if (message != null) ...[const SizedBox(height: 16), Text(message, textAlign: TextAlign.center)],
           ],
         ),
       ),

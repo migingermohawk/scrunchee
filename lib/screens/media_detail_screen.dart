@@ -143,7 +143,6 @@ part 'media_detail/action_buttons.dart';
 // device pass to confirm or adjust.
 const double _tvDetailCardScale = 0.625;
 const double _tvDetailActionSize = 46;
-const double _tvDetailActionRailGap = 4;
 // Gap pulled between the foreground content's real measured bottom edge and
 // the rail below it (BACKLOG-Y9 real-device report, 2026-09-21: bottom-
 // anchoring content inside a box sized off the rail left a massive gap

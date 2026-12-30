@@ -18,7 +18,12 @@ void main() {
   final tabKey = GlobalKey<TabNavigatorState>();
   late BuildContext tabContext;
 
-  Future<_Counter> pumpTab(WidgetTester tester, {_Counter? inTab, VoidCallback? onCovered, VoidCallback? onUncovered}) async {
+  Future<_Counter> pumpTab(
+    WidgetTester tester, {
+    _Counter? inTab,
+    VoidCallback? onCovered,
+    VoidCallback? onUncovered,
+  }) async {
     final outer = _Counter();
     await tester.pumpWidget(
       MaterialApp(

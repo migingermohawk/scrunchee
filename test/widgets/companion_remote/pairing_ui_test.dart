@@ -64,7 +64,13 @@ class _FakeProvider extends CompanionRemoteProvider {
   Future<void> unpair(String id) async => unpaired.add(id);
 }
 
-final _tv = PairingHost(deviceId: 'tv', name: 'Living room TV', platform: 'Android TV', port: 48632, ips: ['192.0.2.20']);
+final _tv = PairingHost(
+  deviceId: 'tv',
+  name: 'Living room TV',
+  platform: 'Android TV',
+  port: 48632,
+  ips: ['192.0.2.20'],
+);
 
 void main() {
   setUp(() async {

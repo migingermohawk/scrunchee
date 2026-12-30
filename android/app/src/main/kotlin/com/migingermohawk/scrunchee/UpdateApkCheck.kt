@@ -35,7 +35,7 @@ object UpdateApkCheck {
     archivePackage: String?,
     installedPackage: String,
     archiveSigners: Set<String>,
-    installedSigners: Set<String>,
+    installedSigners: Set<String>
   ): Verdict {
     if (fileSize < MIN_SIZE_BYTES) return Verdict(refusal = "too_small")
     if (archivePackage == null) return Verdict(refusal = "not_apk")
