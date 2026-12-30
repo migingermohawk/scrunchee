@@ -70,7 +70,7 @@ You only need Jellyfin.  The rest is optional, but it's what I use.
 
 - [Jellyfin](https://jellyfin.org): the media server
 - [Seerr](https://github.com/seerr-team/seerr): requests
-- [Scrob](https://github.com/ellite/scrob): the social side, so friends, ratings and comments.  You need this for the Social page.  I use [my own fork](https://github.com/migingermohawk/scrob), which adds a few things the app can use.  The normal version works too, and the app hides what it can't do.
+- [Scrob](https://github.com/ellite/scrob): the social side, so friends, ratings and comments.  You need this for the Social page.  I use [my own fork](https://github.com/migingermohawk/scrob), which adds a few things the app can use.  The normal version works too, and the app hides what it can't do.  To run mine, use the image `ghcr.io/migingermohawk/scrob:scrunchee`; [this page](https://github.com/migingermohawk/scrob/blob/scrunchee/SCRUNCHEE.md) says how.
 - [CrossWatch](https://github.com/cenodude/CrossWatch): keeps track of what's been watched and keeps it in sync
 
 Trakt and Simkl work too, but you need to add your own app keys.  You can read Trakt comments and TMDB reviews without signing in to either.  They just need a key, which you can add in the app or once for everyone in Scrunchee Sync.  Plex still works because Plezy had it, but I don't test it and plan to remove it.

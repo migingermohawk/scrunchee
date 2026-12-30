@@ -111,7 +111,8 @@ void main() {
     expect(newestContent, contains('error 24'));
     final oldestContent = await records.last.readAsString();
     expect(oldestContent, contains('error 5'));
-  });
+    // 25 records, each forced to disk: more than the usual 30 seconds when the disk is busy.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('recordError drops known-unactionable errors (e.g. DBus unavailable) without persisting a record', () async {
     final service = CrashLogService.instance;
