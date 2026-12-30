@@ -1,0 +1,1074 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../connection/connection.dart';
+import '../connection/connection_registry.dart';
+import '../i18n/strings.g.dart';
+import '../models/companion_remote/play_media_request.dart';
+import '../models/companion_remote/remote_command.dart';
+import '../models/companion_remote/remote_session.dart';
+import '../models/plex/plex_home.dart';
+import '../profiles/active_plex_identity.dart';
+import '../profiles/active_profile_provider.dart';
+import '../profiles/plex_home_service.dart';
+import '../profiles/profile.dart';
+import '../profiles/profile_connection_registry.dart';
+import '../services/companion_remote/companion_remote_peer_service.dart';
+import '../services/companion_remote/companion_remote_server_keys.dart';
+import '../services/companion_remote/lan_discovery_service.dart';
+import '../services/companion_remote/remote_auth_context.dart';
+import '../services/companion_remote/remote_auth_service.dart';
+import '../services/companion_remote/remote_pairing.dart';
+import '../utils/app_logger.dart';
+import '../utils/device_identity.dart';
+import '../mixins/disposable_change_notifier_mixin.dart';
+
+export '../services/companion_remote/lan_discovery_service.dart' show DiscoveredHost;
+export '../services/companion_remote/remote_pairing.dart'
+    show PairedDevice, PairingCodeSession, PairingException, PairingFailure, PairingHost;
+
+typedef CommandReceivedCallback = void Function(RemoteCommand command);
+typedef PlexHomeResolver = Future<PlexHome?> Function(String connectionId);
+
+class CompanionRemoteProvider with ChangeNotifier, DisposableChangeNotifierMixin {
+  RemoteSession? _session;
+  CompanionRemotePeerService? _peerService;
+  LanDiscoveryService? _discoveryService;
+  String _deviceName = t.companionRemote.unknownDevice;
+  String _platform = 'unknown';
+  bool _isPlayerActive = false;
+
+  static const int _maxReconnectAttempts = 5;
+
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
+  bool _intentionalDisconnect = false;
+
+  // Reconnection context (only hostAddresses and hostClientId are connection-specific)
+  List<String>? _lastHostAddresses;
+  String? _lastHostClientId;
+  String? _lastAuthContextId;
+
+  // Crypto context (derived in memory, never persisted)
+  List<RemoteAuthContext> _authContexts = const [];
+  String? _cryptoProfileId;
+
+  // Profile-scoped services watched so a running host's crypto identity tracks
+  // home-user / connection changes (a removed home user or revoked borrowed
+  // connection must stop controlling an already-broadcasting host).
+  ConnectionRegistry? _boundConnections;
+  ActiveProfileProvider? _boundActiveProfile;
+  ProfileConnectionRegistry? _boundProfileConnections;
+  PlexHomeService? _boundPlexHome;
+  final List<StreamSubscription<void>> _profileServiceSubs = [];
+  bool _authRefreshScheduled = false;
+
+  // Whether this device should be receiving (the host switch is on). Kept so
+  // a receiver with no identity yet starts once one arrives: a Scrunchee Sync
+  // key after the first sync, or a device paired by code (Feature 77).
+  bool _hostWanted = false;
+
+  // Feature 77: the code this device is showing, and where its host listens.
+  PairingCodeSession? _pairingSession;
+  StreamSubscription<void>? _pairingSessionSub;
+  Timer? _pairingExpiryTimer;
+  int? _hostPort;
+  List<String> _hostIps = const [];
+
+  // Serializes host start/stop/crypto-rebuild so overlapping lifecycle calls
+  // (a user action and a live auth-context refresh) can't interleave and
+  // corrupt the peer service.
+  Future<void> _lifecycleLock = Future<void>.value();
+
+  int get reconnectAttempts => _reconnectAttempts;
+
+  StreamSubscription<RemoteCommand>? _commandSubscription;
+  StreamSubscription<RemoteDevice>? _deviceConnectedSubscription;
+  StreamSubscription<void>? _deviceDisconnectedSubscription;
+  StreamSubscription<RemotePeerError>? _errorSubscription;
+  StreamSubscription<RemoteSessionStatus>? _statusSubscription;
+
+  CommandReceivedCallback? onCommandReceived;
+
+  bool get isInSession => _session != null && _session!.status != RemoteSessionStatus.disconnected;
+  bool get isHost => _session?.isHost ?? false;
+  bool get isRemote => _session?.isRemote ?? false;
+  bool get isConnected => _session?.isConnected ?? false;
+  RemoteSession? get session => _session;
+  RemoteSessionStatus get status => _session?.status ?? RemoteSessionStatus.disconnected;
+  RemoteDevice? get connectedDevice => _session?.connectedDevice;
+  bool get isPlayerActive => _isPlayerActive;
+  bool get isHostServerRunning => _peerService?.isServerRunning ?? false;
+
+  CompanionRemoteProvider() {
+    _initializeDeviceInfo();
+  }
+
+  Future<void> _initializeDeviceInfo() async {
+    final identity = await DeviceIdentityService.resolve();
+    _deviceName = identity.deviceName ?? t.companionRemote.unknownDevice;
+    _platform = identity.platform;
+
+    safeNotifyListeners();
+  }
+
+  /// Bind the profile-scoped services whose changes must keep a running host's
+  /// crypto identity current: a removed home user or revoked borrowed
+  /// connection has to stop controlling an already-broadcasting host. Wired
+  /// once when the provider is created; a second call is a no-op.
+  void bindProfileServices({
+    required ConnectionRegistry connections,
+    required ActiveProfileProvider activeProfile,
+    required ProfileConnectionRegistry profileConnections,
+    required PlexHomeService plexHome,
+  }) {
+    if (_boundActiveProfile != null) return;
+    _boundConnections = connections;
+    _boundActiveProfile = activeProfile;
+    _boundProfileConnections = profileConnections;
+    _boundPlexHome = plexHome;
+
+    _profileServiceSubs.add(plexHome.stream.listen((_) => _scheduleAuthContextRefresh()));
+    _profileServiceSubs.add(connections.watchConnections().listen((_) => _scheduleAuthContextRefresh()));
+    _profileServiceSubs.add(profileConnections.watchAll().listen((_) => _scheduleAuthContextRefresh()));
+    _profileServiceSubs.add(PairedDeviceStore.changes.listen((_) => _scheduleAuthContextRefresh()));
+    _profileServiceSubs.add(CompanionRemoteServerKeys.changes.listen((_) => _scheduleAuthContextRefresh()));
+    activeProfile.addListener(_scheduleAuthContextRefresh);
+  }
+
+  /// Coalesce a burst of stream events into a single rebuild. Only a running
+  /// (or wanted) host needs live identity updates — discovery/remote sessions
+  /// resolve crypto at connect time.
+  void _scheduleAuthContextRefresh() {
+    if (!isHostServerRunning && !_hostWanted) return;
+    if (_authRefreshScheduled) return;
+    _authRefreshScheduled = true;
+    scheduleMicrotask(() {
+      _authRefreshScheduled = false;
+      unawaited(_refreshHostAuthContexts());
+    });
+  }
+
+  Future<void> _refreshHostAuthContexts() async {
+    final connections = _boundConnections;
+    final activeProfile = _boundActiveProfile;
+    final profileConnections = _boundProfileConnections;
+    final plexHome = _boundPlexHome;
+    if (connections == null || activeProfile == null || profileConnections == null || plexHome == null) {
+      return;
+    }
+    if (!isHostServerRunning && !_hostWanted) return;
+
+    await _serializeLifecycle(() async {
+      if (!isHostServerRunning && !_hostWanted) return;
+      final ok = await _ensureCryptoReadyLocked(
+        null,
+        connections: connections,
+        activeProfile: activeProfile,
+        profileConnections: profileConnections,
+        plexHomeForConnection: plexHome.materializePlexHomeForConnection,
+      );
+      // Unchanged identities leave the host running (no restart). When they
+      // change, the rebuild tore the host down — bring it back so the new set
+      // is what's broadcasting. When every identity is gone the host stays
+      // down by design (`ok` is false). A host that only ran to show a
+      // pairing code comes back only while the code is still showing, or
+      // when receiving is switched on (Feature 77).
+      final pairing = _pairingSession;
+      if (ok && !isHostServerRunning && (_hostWanted || (pairing != null && pairing.isOpen))) {
+        await _startHostServerLocked();
+      }
+    });
+  }
+
+  /// Records whether the host switch is on, so a receiver waiting for its
+  /// first identity starts by itself when one arrives (Feature 77).
+  void setHostWanted(bool wanted) => _hostWanted = wanted;
+
+  /// Rebuilds this device's identities now, with the services bound at start
+  /// (after pairing on the phone, which is not hosting).
+  Future<bool> refreshAuthContexts() async {
+    final connections = _boundConnections;
+    final activeProfile = _boundActiveProfile;
+    final profileConnections = _boundProfileConnections;
+    final plexHome = _boundPlexHome;
+    if (connections == null || activeProfile == null || profileConnections == null || plexHome == null) {
+      return isCryptoReady;
+    }
+    return ensureCryptoReady(
+      null,
+      connections: connections,
+      activeProfile: activeProfile,
+      profileConnections: profileConnections,
+      plexHomeForConnection: plexHome.materializePlexHomeForConnection,
+    );
+  }
+
+  /// Run [action] after every previously-queued lifecycle action settles, so
+  /// start/stop/crypto-rebuild never overlap. The chain survives a throwing
+  /// action (errors surface to that action's caller, not the next in line).
+  Future<T> _serializeLifecycle<T>(Future<T> Function() action) {
+    final result = _lifecycleLock.then((_) => action());
+    _lifecycleLock = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  RemoteAuthContext? get _primaryAuthContext => _authContexts.isEmpty ? null : _authContexts.first;
+
+  bool get isCryptoReady => _authContexts.isNotEmpty;
+
+  /// Ensure crypto is initialized for every remote identity attached to the
+  /// active profile. Serialized against host start/stop so a live refresh and
+  /// a user-driven start can't interleave.
+  /// Returns true if crypto is ready (already initialized or just initialized).
+  Future<bool> ensureCryptoReady(
+    PlexHome? home, {
+    required ConnectionRegistry connections,
+    required ActiveProfileProvider activeProfile,
+    required ProfileConnectionRegistry profileConnections,
+    ActivePlexIdentity? identity,
+    PlexAccountConnection? account,
+    PlexHomeResolver? plexHomeForConnection,
+  }) {
+    return _serializeLifecycle(
+      () => _ensureCryptoReadyLocked(
+        home,
+        connections: connections,
+        activeProfile: activeProfile,
+        profileConnections: profileConnections,
+        identity: identity,
+        account: account,
+        plexHomeForConnection: plexHomeForConnection,
+      ),
+    );
+  }
+
+  Future<bool> _ensureCryptoReadyLocked(
+    PlexHome? home, {
+    required ConnectionRegistry connections,
+    required ActiveProfileProvider activeProfile,
+    required ProfileConnectionRegistry profileConnections,
+    ActivePlexIdentity? identity,
+    PlexAccountConnection? account,
+    PlexHomeResolver? plexHomeForConnection,
+  }) async {
+    await activeProfile.initialize();
+    final profile = activeProfile.active;
+    if (profile == null) {
+      appLogger.w('CompanionRemote: Cannot init crypto — no active profile');
+      return false;
+    }
+
+    final nextContexts = await _buildAuthContextsForProfile(
+      profile: profile,
+      connections: connections,
+      profileConnections: profileConnections,
+      fallbackHome: home,
+      identity: identity,
+      preferredAccount: account,
+      plexHomeForConnection: plexHomeForConnection,
+    );
+
+    if (nextContexts.isEmpty) {
+      if (isCryptoReady) await _prepareForCryptoRebuild();
+      appLogger.w('CompanionRemote: Cannot init crypto — no active profile identities');
+      return false;
+    }
+
+    if (_cryptoProfileId == profile.id && _sameAuthContexts(_authContexts, nextContexts)) {
+      return true;
+    }
+
+    await _prepareForCryptoRebuild();
+    _authContexts = nextContexts;
+    _cryptoProfileId = profile.id;
+    appLogger.d('CompanionRemote: Crypto contexts initialized (${nextContexts.length})');
+    return true;
+  }
+
+  Future<List<RemoteAuthContext>> _buildAuthContextsForProfile({
+    required Profile profile,
+    required ConnectionRegistry connections,
+    required ProfileConnectionRegistry profileConnections,
+    required PlexHome? fallbackHome,
+    required ActivePlexIdentity? identity,
+    required PlexAccountConnection? preferredAccount,
+    required PlexHomeResolver? plexHomeForConnection,
+  }) async {
+    final contexts = <RemoteAuthContext>[];
+    final seen = <String>{};
+    final all = await connections.list();
+    final byId = {for (final c in all) c.id: c};
+
+    Future<PlexHome?> resolvePlexHome(PlexAccountConnection account) async {
+      if (fallbackHome != null &&
+          (identity?.account.id == account.id || preferredAccount?.id == account.id || plexHomeForConnection == null)) {
+        return fallbackHome;
+      }
+      return plexHomeForConnection?.call(account.id);
+    }
+
+    void addContext(RemoteAuthContext? context) {
+      if (context == null || seen.contains(context.id)) return;
+      contexts.add(context);
+      seen.add(context.id);
+    }
+
+    Future<void> addConnection(Connection connection, {String? userUuid}) async {
+      switch (connection) {
+        case PlexAccountConnection():
+          addContext(
+            await _createPlexAuthContext(
+              account: connection,
+              home: await resolvePlexHome(connection),
+              activeProfile: profile,
+              userUuid: userUuid,
+            ),
+          );
+        case JellyfinConnection():
+          addContext(await _createJellyfinAuthContext(connection: connection));
+      }
+    }
+
+    if (profile.parentConnectionId case final parentId?) {
+      final parent = preferredAccount?.id == parentId
+          ? preferredAccount
+          : (identity?.account.id == parentId ? identity?.account : byId[parentId]);
+      if (parent is PlexAccountConnection) {
+        await addConnection(parent, userUuid: profile.plexHomeUserUuid);
+      }
+    }
+
+    final pcs = await profileConnections.listForProfile(profile.id);
+    for (final pc in pcs) {
+      final connection = byId[pc.connectionId];
+      if (connection == null) continue;
+      await addConnection(connection, userUuid: pc.userIdentifier.isEmpty ? null : pc.userIdentifier);
+    }
+
+    // Feature 77: devices paired by code belong to the device, not a profile.
+    final paired = await PairedDeviceStore.load();
+    if (paired.isNotEmpty) {
+      final myPairingId = await PairedDeviceStore.localDeviceId();
+      for (final device in paired) {
+        addContext(await _createPairedAuthContext(device, myPairingId));
+      }
+    }
+
+    return contexts;
+  }
+
+  Future<RemoteAuthContext> _createPairedAuthContext(PairedDevice device, String myPairingId) async {
+    final auth = RemoteAuthService.instance;
+    return RemoteAuthContext(
+      id: auth.computeAuthContextId(device.secret),
+      backend: 'paired',
+      connectionId: 'paired:${device.id}',
+      homeSecret: device.secret,
+      discoveryKey: await auth.deriveDiscoveryKey(device.secret),
+      clientIdentifier: myPairingId,
+      userUuid: '',
+      allowedUserUuids: const [],
+    );
+  }
+
+  Future<RemoteAuthContext?> _createPlexAuthContext({
+    required PlexAccountConnection account,
+    required PlexHome? home,
+    required Profile activeProfile,
+    required String? userUuid,
+  }) async {
+    if (home == null || home.adminUser == null) {
+      appLogger.w('CompanionRemote: Skipping Plex remote identity — no home data for ${account.id}');
+      return null;
+    }
+
+    final auth = RemoteAuthService.instance;
+    final homeSecret = await auth.deriveHomeSecretFromHome(home);
+    final resolvedUserUuid = userUuid != null && userUuid.isNotEmpty
+        ? userUuid
+        : (activeProfile.plexHomeUserUuid != null && activeProfile.plexHomeUserUuid!.isNotEmpty
+              ? activeProfile.plexHomeUserUuid!
+              : home.adminUser!.uuid);
+    final allowedUserUuids = {
+      for (final user in home.users)
+        if (user.uuid.isNotEmpty) user.uuid,
+      if (resolvedUserUuid.isNotEmpty) resolvedUserUuid,
+    }.toList();
+
+    return RemoteAuthContext(
+      id: auth.computeAuthContextId(homeSecret),
+      backend: 'plex',
+      connectionId: account.id,
+      homeSecret: homeSecret,
+      discoveryKey: await auth.deriveDiscoveryKey(homeSecret),
+      clientIdentifier: account.clientIdentifier.isNotEmpty ? account.clientIdentifier : account.id,
+      userUuid: resolvedUserUuid,
+      allowedUserUuids: allowedUserUuids,
+    );
+  }
+
+  Future<RemoteAuthContext?> _createJellyfinAuthContext({required JellyfinConnection connection}) async {
+    if (connection.accessToken.isEmpty || connection.userId.isEmpty || connection.serverMachineId.isEmpty) {
+      appLogger.w('CompanionRemote: Skipping Jellyfin remote identity — incomplete connection ${connection.id}');
+      return null;
+    }
+
+    // Feature 77: only with the key Scrunchee Sync gives this user. The server
+    // and user ids alone are public, so without the plugin there is no
+    // Jellyfin identity and devices pair by code instead.
+    final serverKey = CompanionRemoteServerKeys.read(connection.id);
+    if (serverKey == null) {
+      appLogger.d('CompanionRemote: No Scrunchee Sync remote key for ${connection.id}; pairing by code only');
+      return null;
+    }
+
+    final auth = RemoteAuthService.instance;
+    final homeSecret = await auth.deriveJellyfinSecret(
+      serverMachineId: connection.serverMachineId,
+      userId: connection.userId,
+      serverKey: serverKey,
+    );
+    return RemoteAuthContext(
+      id: auth.computeAuthContextId(homeSecret),
+      backend: 'jellyfin',
+      connectionId: connection.id,
+      homeSecret: homeSecret,
+      discoveryKey: await auth.deriveDiscoveryKey(homeSecret),
+      clientIdentifier: connection.deviceId.isNotEmpty ? connection.deviceId : connection.id,
+      userUuid: connection.userId,
+      allowedUserUuids: [connection.userId],
+    );
+  }
+
+  bool _sameAuthContexts(List<RemoteAuthContext> a, List<RemoteAuthContext> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (left.id != right.id ||
+          left.backend != right.backend ||
+          left.connectionId != right.connectionId ||
+          left.clientIdentifier != right.clientIdentifier ||
+          left.userUuid != right.userUuid ||
+          !_sameStrings(left.allowedUserUuids, right.allowedUserUuids)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameStrings(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  RemoteAuthContext? _authContextForId(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final context in _authContexts) {
+      if (context.id == id) return context;
+    }
+    return null;
+  }
+
+  Future<void> _prepareForCryptoRebuild() async {
+    // Always invoked from inside the lifecycle lock — use the unlocked stop so
+    // we don't deadlock on our own chain.
+    if (isInSession || isHostServerRunning) {
+      await _stopHostServerLocked();
+    } else {
+      stopDiscovery();
+      _cleanupSubscriptions();
+    }
+    _clearCryptoContext();
+  }
+
+  void _clearCryptoContext() {
+    _authContexts = const [];
+    _cryptoProfileId = null;
+  }
+
+  /// Fully tear down network/session state and forget derived crypto material.
+  /// Used by logout so an app-level provider surviving route replacement does
+  /// not keep broadcasting with the previous Plex Home identity.
+  Future<void> resetForLogout() {
+    return _serializeLifecycle(() async {
+      _reconnectTimer?.cancel();
+      _reconnectAttempts = 0;
+      _lastHostAddresses = null;
+      _lastHostClientId = null;
+      _lastAuthContextId = null;
+      await _stopHostServerLocked();
+      stopDiscovery();
+      _clearCryptoContext();
+      RemoteAuthService.instance.clearCache();
+      safeNotifyListeners();
+    });
+  }
+
+  @visibleForTesting
+  String? get debugCryptoConnectionId => _primaryAuthContext?.connectionId;
+
+  @visibleForTesting
+  String? get debugCryptoProfileId => _cryptoProfileId;
+
+  @visibleForTesting
+  String? get debugCryptoUserUuid => _primaryAuthContext?.userUuid;
+
+  @visibleForTesting
+  List<String> get debugCryptoConnectionIds => _authContexts.map((context) => context.connectionId).toList();
+
+  Future<void> startHostServer() => _serializeLifecycle(_startHostServerLocked);
+
+  Future<void> _startHostServerLocked() async {
+    if (_peerService?.isServerRunning == true) return;
+    final pairing = _pairingSession;
+    final pairingOpen = pairing != null && pairing.isOpen;
+    if (!isCryptoReady && !pairingOpen) {
+      appLogger.w('CompanionRemote: Cannot start host — crypto not initialized');
+      return;
+    }
+
+    appLogger.d('CompanionRemote: Starting host server');
+
+    _peerService ??= CompanionRemotePeerService();
+    _peerService!.pairingSession = pairingOpen ? pairing : null;
+    _setupPeerServiceListeners();
+
+    try {
+      final contexts = List<RemoteAuthContext>.unmodifiable(_authContexts);
+      final result = await _peerService!.createSessionForContexts(_deviceName, _platform, contexts);
+
+      _session = RemoteSession(
+        role: RemoteSessionRole.host,
+        status: RemoteSessionStatus.connected,
+        createdAt: DateTime.now(),
+      );
+      safeNotifyListeners();
+
+      // Start LAN discovery broadcasting
+      _discoveryService ??= LanDiscoveryService();
+      final localIps = result.addresses.map((a) => a.split(':').first).toList();
+      _hostPort = result.port;
+      _hostIps = localIps;
+      await _restartBroadcastLocked();
+
+      appLogger.d('CompanionRemote: Host server running, broadcasting on LAN');
+    } catch (e) {
+      appLogger.e('CompanionRemote: Failed to start host server', error: e);
+      _session = RemoteSession(
+        role: RemoteSessionRole.host,
+        status: RemoteSessionStatus.error,
+        errorMessage: e.toString(),
+        createdAt: DateTime.now(),
+      );
+      safeNotifyListeners();
+    }
+  }
+
+  Future<void> _restartBroadcastLocked() async {
+    final port = _hostPort;
+    if (port == null || _peerService?.isServerRunning != true) return;
+    _discoveryService ??= LanDiscoveryService();
+    final pairing = _pairingSession;
+    await _discoveryService!.startBroadcastingForContexts(
+      contexts: List<RemoteAuthContext>.unmodifiable(_authContexts),
+      deviceName: _deviceName,
+      platform: _platform,
+      wsPort: port,
+      ips: _hostIps,
+      pairing: pairing != null && pairing.isOpen ? pairing.host : null,
+    );
+  }
+
+  // ── Pairing by code (Feature 77) ──
+
+  /// The code this device is showing, while it shows one.
+  PairingCodeSession? get pairingSession => _pairingSession;
+
+  /// Where this device listens (`ip:port`), for the pairing screen.
+  List<String> get hostAddressesForDisplay {
+    final port = _hostPort;
+    if (port == null || _peerService?.isServerRunning != true) return const [];
+    return [for (final ip in _hostIps) '$ip:$port'];
+  }
+
+  /// Shows a pairing code on this receiving device: starts listening (even
+  /// with no identity yet) and announces that a code is showing. The code
+  /// changes after a wrong attempt and closes after two minutes, twenty wrong
+  /// guesses (five per device), or a pairing.
+  Future<PairingCodeSession?> startPairing() {
+    return _serializeLifecycle(() async {
+      _closePairingLocked();
+      final session = PairingCodeSession(
+        host: PairingIdentity.local(
+          deviceId: await PairedDeviceStore.localDeviceId(),
+          name: _deviceName,
+          platform: _platform,
+        ),
+        onPaired: (device) async {
+          await PairedDeviceStore.save(device);
+          appLogger.i('CompanionRemote: Paired with ${device.name} (${device.platform})');
+        },
+      );
+      _pairingSession = session;
+      _pairingSessionSub = session.changes.listen((_) {
+        if (!session.isOpen) {
+          // Give the `paired` (or last `pairFailed`) reply time to leave
+          // before a receiver that only listened for pairing stops.
+          Timer(const Duration(milliseconds: 500), () {
+            if (identical(_pairingSession, session)) unawaited(stopPairing());
+          });
+        }
+        safeNotifyListeners();
+      });
+      _schedulePairingExpiry(session);
+
+      if (_peerService?.isServerRunning == true) {
+        _peerService!.pairingSession = session;
+        await _restartBroadcastLocked();
+      } else {
+        await _startHostServerLocked();
+      }
+      safeNotifyListeners();
+      if (_peerService?.isServerRunning != true) {
+        _closePairingLocked();
+        return null;
+      }
+      return session;
+    });
+  }
+
+  void _schedulePairingExpiry(PairingCodeSession session) {
+    _pairingExpiryTimer?.cancel();
+    _pairingExpiryTimer = Timer(session.expiresAt.difference(DateTime.now()) + const Duration(milliseconds: 50), () {
+      if (!identical(_pairingSession, session)) return;
+      if (session.isOpen) {
+        _schedulePairingExpiry(session); // The code was replaced after a wrong try.
+      } else {
+        unawaited(stopPairing());
+      }
+    });
+  }
+
+  /// Stops showing the code. A receiver that only started for pairing stops
+  /// again, unless the pairing gave it an identity.
+  Future<void> stopPairing() {
+    return _serializeLifecycle(() async {
+      if (_pairingSession == null) return;
+      _closePairingLocked();
+      _peerService?.pairingSession = null;
+      if (_peerService?.isServerRunning == true) {
+        // Keep receiving only if it is switched on and there is an identity
+        // to receive with; otherwise the host only ran for the code.
+        if (_hostWanted && isCryptoReady) {
+          await _restartBroadcastLocked();
+        } else {
+          await _stopHostServerLocked();
+        }
+      }
+      safeNotifyListeners();
+    });
+  }
+
+  void _closePairingLocked() {
+    _pairingExpiryTimer?.cancel();
+    _pairingExpiryTimer = null;
+    _pairingSessionSub?.cancel();
+    _pairingSessionSub = null;
+    _pairingSession?.close();
+    _pairingSession = null;
+  }
+
+  /// Receiving devices showing a code right now, for the phone's pairing list.
+  Stream<List<PairingHost>> discoverPairingHosts() {
+    _discoveryService ??= LanDiscoveryService();
+    if (!_discoveryService!.isListening) _discoveryService!.startListeningForContexts(_authContexts);
+    return _discoveryService!.pairingHosts;
+  }
+
+  List<PairingHost> get currentPairingHosts => _discoveryService?.currentPairingHosts ?? const [];
+
+  /// Pairs this phone with [host] using the code it shows, saves the pairing,
+  /// and rebuilds this device's identities. Returns the new identity's id, so
+  /// the caller can connect as soon as the host is seen with it.
+  /// Throws [PairingException].
+  Future<String> pairWith(PairingHost host, String code) => pairWithAddresses(host.addresses, code);
+
+  Future<String> pairWithAddresses(List<String> addresses, String code) async {
+    final device = await pairWithHost(
+      addresses: addresses,
+      code: code,
+      me: PairingIdentity.local(
+        deviceId: await PairedDeviceStore.localDeviceId(),
+        name: _deviceName,
+        platform: _platform,
+      ),
+    );
+    await PairedDeviceStore.save(device);
+    await refreshAuthContexts();
+    stopDiscovery();
+    return RemoteAuthService.instance.computeAuthContextId(device.secret);
+  }
+
+  /// Forgets a paired device. Its remote can no longer connect.
+  Future<void> unpair(String id) => PairedDeviceStore.remove(id);
+
+  /// Stop the host server and LAN broadcasting.
+  Future<void> stopHostServer() => _serializeLifecycle(_stopHostServerLocked);
+
+  Future<void> _stopHostServerLocked() async {
+    _intentionalDisconnect = true;
+    await _discoveryService?.stopBroadcasting();
+
+    if (_peerService != null) {
+      await _peerService!.disconnect();
+      _peerService = null;
+    }
+    _cleanupSubscriptions();
+
+    _session = null;
+    _isPlayerActive = false;
+    _intentionalDisconnect = false;
+    _hostPort = null;
+    safeNotifyListeners();
+  }
+
+  Stream<List<DiscoveredHost>>? discoverHosts() {
+    if (!isCryptoReady) {
+      appLogger.w('CompanionRemote: Cannot discover — crypto not initialized');
+      return null;
+    }
+
+    _discoveryService ??= LanDiscoveryService();
+    return _discoveryService!.startListeningForContexts(_authContexts);
+  }
+
+  /// Stop listening for host beacons.
+  void stopDiscovery() {
+    _discoveryService?.stopListening();
+  }
+
+  /// Connect to a discovered host as a remote client.
+  Future<void> connectToDiscoveredHost(DiscoveredHost host) async {
+    if (!isCryptoReady) {
+      throw StateError('Crypto not initialized');
+    }
+    final authContext = _authContextForId(host.authContextId);
+    if (authContext == null) {
+      throw StateError('Matching auth context is no longer available');
+    }
+
+    await leaveSession();
+
+    _lastHostAddresses = host.addresses;
+    _lastHostClientId = host.clientId;
+    _lastAuthContextId = authContext.id;
+
+    appLogger.d('CompanionRemote: Connecting to ${host.name} at ${host.addresses}');
+
+    _peerService = CompanionRemotePeerService();
+    _setupPeerServiceListeners();
+
+    _session = RemoteSession(
+      role: RemoteSessionRole.remote,
+      status: RemoteSessionStatus.connecting,
+      createdAt: DateTime.now(),
+    );
+    safeNotifyListeners();
+
+    try {
+      final winner = await _peerService!.joinSessionRacingWithContexts(
+        _deviceName,
+        _platform,
+        host.addresses,
+        _authContexts,
+        authContextId: authContext.id,
+        expectedHostClientId: host.clientId,
+      );
+      _lastHostAddresses = [winner];
+      _lastAuthContextId = _peerService!.selectedAuthContextId ?? authContext.id;
+      _lastHostClientId = _peerService!.selectedHostClientId ?? host.clientId;
+
+      _session = _session?.copyWith(status: RemoteSessionStatus.connected);
+      safeNotifyListeners();
+      appLogger.d('CompanionRemote: Connected to ${host.name} via $winner');
+    } catch (e) {
+      appLogger.e('CompanionRemote: Failed to connect to host', error: e);
+      _session = _session?.copyWith(status: RemoteSessionStatus.error, errorMessage: e.toString());
+      safeNotifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Connect to a host by manual IP:port entry.
+  Future<void> connectToManualHost(String hostAddress) async {
+    if (!isCryptoReady) {
+      throw StateError('Crypto not initialized');
+    }
+
+    await leaveSession();
+
+    _lastHostAddresses = [hostAddress];
+    _lastHostClientId = '';
+    _lastAuthContextId = null;
+
+    appLogger.d('CompanionRemote: Connecting to manual host $hostAddress');
+
+    _peerService = CompanionRemotePeerService();
+    _setupPeerServiceListeners();
+
+    _session = RemoteSession(
+      role: RemoteSessionRole.remote,
+      status: RemoteSessionStatus.connecting,
+      createdAt: DateTime.now(),
+    );
+    safeNotifyListeners();
+
+    try {
+      await _peerService!.joinSessionWithContexts(_deviceName, _platform, hostAddress, _authContexts);
+      _lastAuthContextId = _peerService!.selectedAuthContextId;
+      _lastHostClientId = _peerService!.selectedHostClientId ?? '';
+
+      _session = _session?.copyWith(status: RemoteSessionStatus.connected);
+      safeNotifyListeners();
+    } catch (e) {
+      appLogger.e('CompanionRemote: Failed to connect to manual host', error: e);
+      _session = _session?.copyWith(status: RemoteSessionStatus.error, errorMessage: e.toString());
+      safeNotifyListeners();
+      rethrow;
+    }
+  }
+
+  void _setupPeerServiceListeners() {
+    // A rebuild/reconnect can re-enter here with live subscriptions from the
+    // previous peer service still attached; drop them first so events don't
+    // fan out to a stale service.
+    _cleanupSubscriptions();
+    _commandSubscription = _peerService!.onCommandReceived.listen(
+      (command) {
+        appLogger.d('CompanionRemote: Command received: ${command.type}');
+
+        if (command.type == RemoteCommandType.deviceInfo) {
+          _handleDeviceInfo(command);
+        } else if (command.type == RemoteCommandType.syncState) {
+          _handleSyncState(command);
+        } else if (command.type != RemoteCommandType.ping &&
+            command.type != RemoteCommandType.pong &&
+            command.type != RemoteCommandType.ack) {
+          onCommandReceived?.call(command);
+        }
+      },
+      onError: (error) {
+        appLogger.e('CompanionRemote: Stream error', error: error);
+      },
+    );
+
+    _deviceConnectedSubscription = _peerService!.onDeviceConnected.listen((device) {
+      appLogger.d('CompanionRemote: Device connected: ${device.name}');
+      _session = _session?.copyWith(status: RemoteSessionStatus.connected, connectedDevice: device);
+      safeNotifyListeners();
+    });
+
+    _deviceDisconnectedSubscription = _peerService!.onDeviceDisconnected.listen((_) {
+      appLogger.d('CompanionRemote: Device disconnected (intentional: $_intentionalDisconnect)');
+      if (_intentionalDisconnect) {
+        _session = _session?.copyWith(status: RemoteSessionStatus.disconnected, connectedDevice: null);
+        safeNotifyListeners();
+      } else if (isHost) {
+        _session = _session?.copyWith(
+          status: RemoteSessionStatus.reconnecting,
+          connectedDevice: null,
+          errorMessage: null,
+        );
+        safeNotifyListeners();
+        appLogger.d('CompanionRemote: Host waiting for client to reconnect');
+      } else {
+        _session = _session?.copyWith(status: RemoteSessionStatus.reconnecting);
+        safeNotifyListeners();
+        _scheduleReconnect();
+      }
+    });
+
+    _errorSubscription = _peerService!.onError.listen((error) {
+      appLogger.e('CompanionRemote: Error: ${error.message}');
+      _session = _session?.copyWith(status: RemoteSessionStatus.error, errorMessage: error.message);
+      safeNotifyListeners();
+    });
+
+    _statusSubscription = _peerService!.onConnectionStateChanged.listen((status) {
+      appLogger.d('CompanionRemote: Status changed: $status');
+      _session = _session?.copyWith(status: status);
+      safeNotifyListeners();
+    });
+  }
+
+  void _handleDeviceInfo(RemoteCommand command) {
+    if (command.data != null) {
+      final id = command.data!['id'] as String? ?? 'unknown';
+      final name = command.data!['name'] as String? ?? 'Unknown Device';
+      final platform = command.data!['platform'] as String? ?? 'unknown';
+      final role = command.data!['role'] as String?;
+
+      appLogger.d('CompanionRemote: Device info - name: $name, platform: $platform, role: $role');
+
+      final device = RemoteDevice(id: id, name: name, platform: platform, connectedAt: DateTime.now());
+
+      _session = _session?.copyWith(connectedDevice: device);
+      safeNotifyListeners();
+    }
+  }
+
+  void _handleSyncState(RemoteCommand command) {
+    final playerActive = command.data?['playerActive'] as bool? ?? false;
+    if (_isPlayerActive != playerActive) {
+      _isPlayerActive = playerActive;
+      safeNotifyListeners();
+    }
+  }
+
+  void _cleanupSubscriptions() {
+    _commandSubscription?.cancel();
+    _commandSubscription = null;
+    _deviceConnectedSubscription?.cancel();
+    _deviceConnectedSubscription = null;
+    _deviceDisconnectedSubscription?.cancel();
+    _deviceDisconnectedSubscription = null;
+    _errorSubscription?.cancel();
+    _errorSubscription = null;
+    _statusSubscription?.cancel();
+    _statusSubscription = null;
+  }
+
+  /// Asks the connected device to play a title (Feature 57).
+  void sendPlayMedia(PlayMediaRequest request) => sendCommand(RemoteCommandType.playMedia, data: request.toData());
+
+  void sendCommand(RemoteCommandType type, {Map<String, dynamic>? data}) {
+    if (_peerService == null || !isConnected) {
+      appLogger.w('CompanionRemote: Cannot send command - not connected');
+      return;
+    }
+
+    appLogger.d('CompanionRemote: Sending command $type');
+    _peerService!.sendCommand(RemoteCommand(type: type, data: data));
+  }
+
+  void _scheduleReconnect() {
+    if (_reconnectAttempts >= _maxReconnectAttempts) {
+      appLogger.w('CompanionRemote: Max reconnect attempts reached');
+      _session = _session?.copyWith(
+        status: RemoteSessionStatus.error,
+        errorMessage: t.companionRemote.errors.connectionLostAfterAttempts(attempts: _maxReconnectAttempts),
+      );
+      _reconnectAttempts = 0;
+      safeNotifyListeners();
+      return;
+    }
+
+    final delay = Duration(seconds: 1 << _reconnectAttempts);
+    _reconnectAttempts++;
+    appLogger.d('CompanionRemote: Reconnect attempt $_reconnectAttempts in ${delay.inSeconds}s');
+
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(delay, _attemptReconnect);
+  }
+
+  Future<void> _attemptReconnect() async {
+    if (_lastHostAddresses == null || !isCryptoReady) {
+      appLogger.w('CompanionRemote: No stored context for reconnect');
+      _session = _session?.copyWith(
+        status: RemoteSessionStatus.error,
+        errorMessage: t.companionRemote.errors.connectionLost,
+      );
+      safeNotifyListeners();
+      return;
+    }
+
+    try {
+      appLogger.d('CompanionRemote: Attempting reconnect...');
+      _cleanupSubscriptions();
+      try {
+        await _peerService?.disconnect();
+      } finally {
+        _peerService = CompanionRemotePeerService();
+        _setupPeerServiceListeners();
+      }
+
+      final authContextId = _authContextForId(_lastAuthContextId)?.id;
+      await _peerService!.joinSessionWithContexts(
+        _deviceName,
+        _platform,
+        _lastHostAddresses!.first,
+        _authContexts,
+        authContextId: authContextId,
+        expectedHostClientId: _lastHostClientId ?? '',
+      );
+      _lastAuthContextId = _peerService!.selectedAuthContextId ?? authContextId;
+      _lastHostClientId = _peerService!.selectedHostClientId ?? _lastHostClientId;
+
+      _session = _session?.copyWith(status: RemoteSessionStatus.connected, errorMessage: null);
+      _reconnectAttempts = 0;
+      safeNotifyListeners();
+      appLogger.d('CompanionRemote: Reconnected successfully');
+    } catch (e) {
+      appLogger.e('CompanionRemote: Reconnect failed', error: e);
+      if (_session?.status == RemoteSessionStatus.reconnecting) {
+        _scheduleReconnect();
+      }
+    }
+  }
+
+  void retryReconnectNow() {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _attemptReconnect();
+  }
+
+  void cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    _session = _session?.copyWith(status: RemoteSessionStatus.disconnected, connectedDevice: null);
+    safeNotifyListeners();
+  }
+
+  Future<void> leaveSession() async {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+
+    // Don't stop the host server when leaving — only stop discovery listening
+    if (_peerService != null && !isHost) {
+      appLogger.d('CompanionRemote: Leaving session');
+      await _peerService!.disconnect();
+      _peerService = null;
+    }
+
+    _cleanupSubscriptions();
+
+    if (!isHost) {
+      _session = null;
+    }
+    _isPlayerActive = false;
+    _intentionalDisconnect = false;
+    safeNotifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _reconnectTimer?.cancel();
+    _closePairingLocked();
+    _boundActiveProfile?.removeListener(_scheduleAuthContextRefresh);
+    for (final sub in _profileServiceSubs) {
+      sub.cancel();
+    }
+    _profileServiceSubs.clear();
+    _discoveryService?.dispose();
+    _peerService?.dispose();
+    RemoteAuthService.instance.clearCache();
+    super.dispose();
+  }
+}

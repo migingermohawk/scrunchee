@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the app may hand to another app through its FileProvider (SEC-07):
+  only the two folders it actually shares, never the whole file system, so
+  a bug can't hand out the app's database or settings.
+-->
+<paths>
+    <!-- Downloads, opened in an external player. getApplicationDocumentsDirectory()
+         on Android is the app_flutter folder beside files/, so "downloads" there.
+         Custom download folders are storage-framework (content://) URIs and
+         don't come through here. -->
+    <files-path name="downloads" path="../app_flutter/downloads/" />
+    <!-- Update APKs (ApkUpdateInstallerService.updatesFolder), opened in the
+         system installer. -->
+    <cache-path name="updates" path="updates/" />
+</paths>

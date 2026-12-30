@@ -1,0 +1,706 @@
+name: Build
+
+on:
+  # Automatic push-triggered builds are disabled for now (2026-07-07) — the
+  # account's Actions storage is at its 0.5GB cap for this billing cycle
+  # (spending limit is $0, so an over-cap run fails at the upload-artifact
+  # step rather than billing overage) and there's no point burning Actions
+  # minutes on jobs that can't store their output. Re-enable by uncommenting
+  # the block below once storage has headroom again (cycle resets ~25 days
+  # from 2026-07-07, or sooner if space is freed elsewhere in the account).
+  # push:
+  #   branches:
+  #     - "feature/**"
+  workflow_dispatch:
+    inputs:
+      build_android:
+        description: Build Android
+        default: true
+        type: boolean
+      build_windows:
+        description: Build Windows
+        default: true
+        type: boolean
+      build_linux:
+        description: Build Linux
+        default: true
+        type: boolean
+
+env:
+  GIT_COMMIT_DART_DEFINE: --dart-define=GIT_COMMIT=${{ github.sha }}
+  LINUX_APT_PACKAGES: >
+    clang cmake meson ninja-build pkg-config nasm libgtk-3-dev libevdev-dev liblzma-dev
+    libstdc++-12-dev libasound2-dev libass-dev libfreetype-dev libfontconfig-dev libfribidi-dev
+    libharfbuzz-dev libepoxy-dev libegl-dev libgl-dev libgnutls28-dev libpipewire-0.3-dev
+    libva-dev libvdpau-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev
+    libxss-dev libxpresent-dev libxkbcommon-dev libpulse-dev libdbus-1-dev libdrm-dev
+    libgbm-dev libwayland-dev wayland-protocols liblcms2-dev libmujs-dev liblua5.2-dev
+    ruby ruby-dev rubygems build-essential rpm libarchive-tools squashfs-tools desktop-file-utils imagemagick libcurl4-openssl-dev
+
+jobs:
+  # UpdateService's version comparison needs the *real* pubspec build
+  # number: PackageInfo.buildNumber can't be trusted on Android
+  # (--split-per-abi applies its own per-ABI versionCode multiplier), and
+  # PackageInfo.version never carries the +BUILD suffix at all. Embedded via
+  # --dart-define in every build job below rather than derived at runtime.
+  #
+  # Also the single source of truth for `version` (BACKLOG-H8) — every job
+  # that needs the bare version for a release-asset filename reads it from
+  # here instead of re-parsing pubspec.yaml itself.
+  read-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      build_number: ${{ steps.parse.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Parse version from pubspec.yaml
+        id: parse
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | sed 's/+.*//')
+          BUILD_NUMBER=$(grep '^version:' pubspec.yaml | sed 's/.*+//')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+
+  build-android:
+    needs: read-version
+    if: ${{ inputs.build_android }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: "stable"
+          flutter-version: "3.47.2"
+          cache: true
+          pub-cache: false
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.pub-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-v2-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Configure Android signing
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties << EOF
+          storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build APKs
+        run: flutter build apk --release --split-per-abi --dart-define=ENABLE_UPDATE_CHECK=true ${{ env.GIT_COMMIT_DART_DEFINE }} --dart-define=APP_BUILD_NUMBER=${{ needs.read-version.outputs.build_number }} --obfuscate --split-debug-info=debug-info/android-apk --extra-gen-snapshot-options=--save-obfuscation-map=debug-info/android-apk/obfuscation.map.json
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
+
+      # Version embedded in the filename itself (BACKLOG-H8) — the asset
+      # previously carried no version, so a download manager could reuse a
+      # stale cached file across releases when the filename didn't change.
+      - name: Package APKs
+        env:
+          VERSION: ${{ needs.read-version.outputs.version }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "scrunchee-android-arm64-v8a-${VERSION}.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "scrunchee-android-armeabi-v7a-${VERSION}.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "scrunchee-android-x86_64-${VERSION}.apk"
+
+      - name: Attest APKs
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        continue-on-error: true
+        with:
+          subject-path: |
+            scrunchee-android-arm64-v8a-${{ needs.read-version.outputs.version }}.apk
+            scrunchee-android-armeabi-v7a-${{ needs.read-version.outputs.version }}.apk
+            scrunchee-android-x86_64-${{ needs.read-version.outputs.version }}.apk
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-apk
+          retention-days: 3
+          path: |
+            scrunchee-android-arm64-v8a-${{ needs.read-version.outputs.version }}.apk
+            scrunchee-android-armeabi-v7a-${{ needs.read-version.outputs.version }}.apk
+            scrunchee-android-x86_64-${{ needs.read-version.outputs.version }}.apk
+
+  build-windows-x64:
+    needs: read-version
+    if: ${{ github.event_name == 'push' || inputs.build_windows }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: "stable"
+          # Must match the patched engine's version in
+          # windows/tool/install-patched-engine.ps1, which refuses any other
+          # SDK (BACKLOG-E24). Not the version the other jobs use.
+          flutter-version: "3.47.1"
+          cache: true
+          pub-cache: false
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~\AppData\Local\Pub\Cache
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-v2-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      - name: Cache Windows native dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/windows/x64/_deps
+          key: windows-native-x64-${{ hashFiles('windows/CMakeLists.txt') }}
+
+      - name: Enable Windows desktop support
+        run: flutter config --enable-windows-desktop
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Install patched Flutter engine (DComp)
+        shell: pwsh
+        run: |
+          flutter precache --windows
+          .\windows\tool\install-patched-engine.ps1
+
+      - name: Build Windows x64
+        run: flutter build windows --release --dart-define=ENABLE_UPDATE_CHECK=true ${{ env.GIT_COMMIT_DART_DEFINE }} --dart-define=APP_BUILD_NUMBER=${{ needs.read-version.outputs.build_number }} --split-debug-info=debug-info/windows-x64
+
+      - name: Upload x64 build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-x64-build
+          retention-days: 1
+          path: build/windows/x64/runner/Release/
+
+  package-windows:
+    needs: [build-windows-x64, read-version]
+    if: ${{ github.event_name == 'push' || inputs.build_windows }}
+    runs-on: windows-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1
+
+      - name: Download x64 build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-x64-build
+          path: build-x64
+
+      - name: Build installer
+        run: .\windows\build-installer.ps1 -X64BuildDir "build-x64" -Version "${{ needs.read-version.outputs.version }}" -SkipPortable
+
+      # Version embedded in the installer filename itself (BACKLOG-H8) —
+      # build-installer.ps1's Inno Setup OutputBaseFilename already includes
+      # it, so this step's own filename references just need to match.
+      - name: Sign installer for WinSparkle (EdDSA)
+        if: env.SPARKLE_PRIVATE_KEY != ''
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          INSTALLER_FILENAME: scrunchee-windows-installer-${{ needs.read-version.outputs.version }}.exe
+        shell: pwsh
+        run: |
+          mkdir _signer | Out-Null
+          @{name="signer"; environment=@{sdk=">=3.0.0 <4.0.0"}; dependencies=@{cryptography="^2.7.0"}} | ConvertTo-Json -Depth 3 | Out-File _signer/pubspec.yaml
+          Copy-Item packages/auto_updater/bin/sign_update.dart _signer/sign.dart
+          Push-Location _signer
+          dart pub get
+          Set-Content -Path ed25519_key.pem -Value $env:SPARKLE_PRIVATE_KEY -Encoding ascii -NoNewline
+          $output = dart run sign.dart "../$env:INSTALLER_FILENAME" ed25519_key.pem
+          Pop-Location
+          Remove-Item _signer -Recurse -Force
+          $sig = [regex]::Match($output, 'edSignature="([^"]*)"').Groups[1].Value
+          Set-Content -Path win-ed-signature.txt -Value $sig -Encoding ascii -NoNewline
+          Set-Content -Path win-installer-size.txt -Value (Get-Item $env:INSTALLER_FILENAME).Length.ToString() -Encoding ascii -NoNewline
+
+      - name: Attest Windows artifacts
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        continue-on-error: true
+        with:
+          subject-path: |
+            scrunchee-windows-installer-${{ needs.read-version.outputs.version }}.exe
+
+      - name: Upload installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-installer
+          retention-days: 3
+          path: |
+            scrunchee-windows-installer-${{ needs.read-version.outputs.version }}.exe
+            win-ed-signature.txt
+            win-installer-size.txt
+
+  build-linux-x64:
+    needs: read-version
+    if: ${{ inputs.build_linux }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: "stable"
+          flutter-version: "3.47.2"
+          cache: true
+          pub-cache: false
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.pub-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-v2-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      - name: Cache APT packages
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # latest
+        with:
+          packages: ${{ env.LINUX_APT_PACKAGES }}
+          version: 1.1
+
+      - name: Install Linux dependencies
+        run: |
+          read -r -a packages <<< "$LINUX_APT_PACKAGES"
+
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 "${packages[@]}"; then
+              exit 0
+            fi
+
+            sudo apt-get clean
+            sudo rm -rf /var/lib/apt/lists/*
+            sleep $((attempt * 15))
+          done
+
+          exit 1
+
+      - name: Cache libmpv build
+        id: libmpv-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: libmpv-prefix
+          key: libmpv-${{ runner.arch }}-${{ hashFiles('linux/packaging/build-libmpv.sh') }}
+
+      - name: Build libmpv
+        if: steps.libmpv-cache.outputs.cache-hit != 'true'
+        run: bash linux/packaging/build-libmpv.sh
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Build Linux x64
+        run: flutter build linux --release --dart-define=ENABLE_UPDATE_CHECK=true ${{ env.GIT_COMMIT_DART_DEFINE }} --dart-define=APP_BUILD_NUMBER=${{ needs.read-version.outputs.build_number }} --split-debug-info=debug-info/linux-x64
+        env:
+          PKG_CONFIG_PATH: ${{ github.workspace }}/libmpv-prefix/lib/pkgconfig:${{ github.workspace }}/libmpv-prefix/lib/x86_64-linux-gnu/pkgconfig
+
+      - name: Copy libmpv into bundle
+        run: |
+          BUNDLE_LIB=build/linux/x64/release/bundle/lib
+          LIBMPV_DIR=$(dirname "$(find libmpv-prefix -name 'libmpv.so' | head -1)")
+          cp -a "$LIBMPV_DIR"/libmpv.so* "$BUNDLE_LIB/"
+          cp -a libmpv-prefix/lib/libshaderc_shared.so* "$BUNDLE_LIB/"
+
+      - name: Bundle shared libraries for portable tarball
+        run: bash linux/packaging/bundle-libs.sh build/linux/x64/release/bundle
+
+      - name: Copy launcher scripts and icon into bundle
+        run: |
+          cp linux/packaging/scrunchee.sh build/linux/x64/release/bundle/scrunchee.sh
+          cp linux/packaging/install-desktop.sh build/linux/x64/release/bundle/install-desktop.sh
+          cp linux/packaging/com.migingermohawk.scrunchee.desktop build/linux/x64/release/bundle/com.migingermohawk.scrunchee.desktop
+          cp assets/scrunchee.png build/linux/x64/release/bundle/scrunchee.png
+          chmod 0755 build/linux/x64/release/bundle/scrunchee build/linux/x64/release/bundle/scrunchee.sh build/linux/x64/release/bundle/install-desktop.sh
+
+      - name: Verify no missing dependencies
+        run: |
+          cd build/linux/x64/release/bundle
+          MISSING=$(LD_LIBRARY_PATH=lib ldd ./scrunchee 2>&1 | grep "not found" || true)
+          if [[ -n "$MISSING" ]]; then
+            echo "ERROR: Unresolved dependencies found:" >&2
+            echo "$MISSING" >&2
+            exit 1
+          fi
+          echo "All dependencies resolved."
+
+      - name: Create tarball, AppImage and checksums
+        env:
+          VERSION: ${{ needs.read-version.outputs.version }}
+        run: |
+          STAGE=$(mktemp -d)
+          cp -a build/linux/x64/release/bundle "$STAGE/scrunchee"
+          TAR="scrunchee-linux-x64-${VERSION}.tar.gz"
+          tar -C "$STAGE" -czf "$GITHUB_WORKSPACE/$TAR" scrunchee
+
+          cp -a "$STAGE/scrunchee" "$STAGE/Scrunchee.AppDir"
+          cp linux/packaging/AppRun "$STAGE/Scrunchee.AppDir/AppRun"
+          chmod 0755 "$STAGE/Scrunchee.AppDir/AppRun"
+          ln -sf scrunchee.png "$STAGE/Scrunchee.AppDir/.DirIcon"
+          curl -fsSL -o "$STAGE/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod 0755 "$STAGE/appimagetool"
+          APPIMAGE="scrunchee-linux-x64-${VERSION}.AppImage"
+          ARCH=x86_64 "$STAGE/appimagetool" --appimage-extract-and-run --no-appstream "$STAGE/Scrunchee.AppDir" "$GITHUB_WORKSPACE/$APPIMAGE"
+          chmod 0755 "$GITHUB_WORKSPACE/$APPIMAGE"
+
+          (cd "$GITHUB_WORKSPACE" && sha256sum "$TAR" > "${TAR}.sha256" && sha256sum "$APPIMAGE" > "${APPIMAGE}.sha256")
+          rm -rf "$STAGE"
+
+      - name: Attest Linux x64 artifacts
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        continue-on-error: true
+        with:
+          subject-path: |
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.tar.gz
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.tar.gz.sha256
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.AppImage
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.AppImage.sha256
+
+      - name: Upload Linux x64 artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-x64
+          retention-days: 3
+          path: |
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.tar.gz
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.tar.gz.sha256
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.AppImage
+            scrunchee-linux-x64-${{ needs.read-version.outputs.version }}.AppImage.sha256
+
+  build-linux-arm64:
+    needs: read-version
+    if: ${{ inputs.build_linux }}
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: "master"
+          flutter-version: "3.47.2"
+          cache: true
+          pub-cache: false
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.pub-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-pub-v2-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      - name: Cache APT packages
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # latest
+        with:
+          packages: ${{ env.LINUX_APT_PACKAGES }}
+          version: 1.1
+
+      - name: Install Linux dependencies
+        run: |
+          read -r -a packages <<< "$LINUX_APT_PACKAGES"
+
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y -o Acquire::Retries=3 "${packages[@]}"; then
+              exit 0
+            fi
+
+            sudo apt-get clean
+            sudo rm -rf /var/lib/apt/lists/*
+            sleep $((attempt * 15))
+          done
+
+          exit 1
+
+      - name: Cache libmpv build
+        id: libmpv-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: libmpv-prefix
+          key: libmpv-${{ runner.arch }}-${{ hashFiles('linux/packaging/build-libmpv.sh') }}
+
+      - name: Build libmpv
+        if: steps.libmpv-cache.outputs.cache-hit != 'true'
+        run: bash linux/packaging/build-libmpv.sh
+
+      - name: Install dependencies
+        run: flutter pub get --no-example
+
+      - name: Build Linux arm64
+        run: flutter build linux --release --dart-define=ENABLE_UPDATE_CHECK=true ${{ env.GIT_COMMIT_DART_DEFINE }} --dart-define=APP_BUILD_NUMBER=${{ needs.read-version.outputs.build_number }} --split-debug-info=debug-info/linux-arm64
+        env:
+          PKG_CONFIG_PATH: ${{ github.workspace }}/libmpv-prefix/lib/pkgconfig:${{ github.workspace }}/libmpv-prefix/lib/aarch64-linux-gnu/pkgconfig
+
+      - name: Find bundle directory
+        id: find-bundle
+        run: |
+          BUNDLE_DIR=$(find build/linux -path "*/release/bundle" -type d | head -1)
+          echo "bundle_dir=$BUNDLE_DIR" >> $GITHUB_OUTPUT
+
+      - name: Copy libmpv into bundle
+        run: |
+          BUNDLE_LIB=${{ steps.find-bundle.outputs.bundle_dir }}/lib
+          LIBMPV_DIR=$(dirname "$(find libmpv-prefix -name 'libmpv.so' | head -1)")
+          cp -a "$LIBMPV_DIR"/libmpv.so* "$BUNDLE_LIB/"
+          cp -a libmpv-prefix/lib/libshaderc_shared.so* "$BUNDLE_LIB/"
+
+      - name: Bundle shared libraries for portable tarball
+        run: bash linux/packaging/bundle-libs.sh ${{ steps.find-bundle.outputs.bundle_dir }}
+
+      - name: Copy launcher scripts and icon into bundle
+        run: |
+          BUNDLE_DIR="${{ steps.find-bundle.outputs.bundle_dir }}"
+          cp linux/packaging/scrunchee.sh "$BUNDLE_DIR/scrunchee.sh"
+          cp linux/packaging/install-desktop.sh "$BUNDLE_DIR/install-desktop.sh"
+          cp linux/packaging/com.migingermohawk.scrunchee.desktop "$BUNDLE_DIR/com.migingermohawk.scrunchee.desktop"
+          cp assets/scrunchee.png "$BUNDLE_DIR/scrunchee.png"
+          chmod 0755 "$BUNDLE_DIR/scrunchee" "$BUNDLE_DIR/scrunchee.sh" "$BUNDLE_DIR/install-desktop.sh"
+
+      - name: Verify no missing dependencies
+        run: |
+          cd ${{ steps.find-bundle.outputs.bundle_dir }}
+          MISSING=$(LD_LIBRARY_PATH=lib ldd ./scrunchee 2>&1 | grep "not found" || true)
+          if [[ -n "$MISSING" ]]; then
+            echo "ERROR: Unresolved dependencies found:" >&2
+            echo "$MISSING" >&2
+            exit 1
+          fi
+          echo "All dependencies resolved."
+
+      - name: Create tarball, AppImage and checksums
+        env:
+          VERSION: ${{ needs.read-version.outputs.version }}
+        run: |
+          STAGE=$(mktemp -d)
+          cp -a "${{ steps.find-bundle.outputs.bundle_dir }}" "$STAGE/scrunchee"
+          TAR="scrunchee-linux-arm64-${VERSION}.tar.gz"
+          tar -C "$STAGE" -czf "$GITHUB_WORKSPACE/$TAR" scrunchee
+
+          cp -a "$STAGE/scrunchee" "$STAGE/Scrunchee.AppDir"
+          cp linux/packaging/AppRun "$STAGE/Scrunchee.AppDir/AppRun"
+          chmod 0755 "$STAGE/Scrunchee.AppDir/AppRun"
+          ln -sf scrunchee.png "$STAGE/Scrunchee.AppDir/.DirIcon"
+          curl -fsSL -o "$STAGE/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
+          chmod 0755 "$STAGE/appimagetool"
+          APPIMAGE="scrunchee-linux-arm64-${VERSION}.AppImage"
+          ARCH=aarch64 "$STAGE/appimagetool" --appimage-extract-and-run --no-appstream "$STAGE/Scrunchee.AppDir" "$GITHUB_WORKSPACE/$APPIMAGE"
+          chmod 0755 "$GITHUB_WORKSPACE/$APPIMAGE"
+
+          (cd "$GITHUB_WORKSPACE" && sha256sum "$TAR" > "${TAR}.sha256" && sha256sum "$APPIMAGE" > "${APPIMAGE}.sha256")
+          rm -rf "$STAGE"
+
+      - name: Attest Linux arm64 artifacts
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        continue-on-error: true
+        with:
+          subject-path: |
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.tar.gz
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.tar.gz.sha256
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.AppImage
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.AppImage.sha256
+
+      - name: Upload Linux arm64 artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-arm64
+          retention-days: 3
+          path: |
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.tar.gz
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.tar.gz.sha256
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.AppImage
+            scrunchee-linux-arm64-${{ needs.read-version.outputs.version }}.AppImage.sha256
+
+  create-release:
+    needs: [read-version, build-android, build-windows-x64, package-windows, build-linux-x64, build-linux-arm64]
+    if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (inputs.build_android || inputs.build_windows || inputs.build_linux) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # No longer reads pubspec.yaml directly (version now comes from the
+      # read-version job), but left in place rather than risking removing a
+      # checkout softprops/action-gh-release might implicitly rely on —
+      # this sandbox can't run the workflow to confirm either way.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Download Android artifacts
+        if: ${{ inputs.build_android }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-apk
+          path: artifacts/android-apk
+
+      - name: Download Windows installer artifact
+        if: ${{ inputs.build_windows }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-installer
+          path: artifacts/windows-installer
+
+      - name: Download Linux x64 artifacts
+        if: ${{ inputs.build_linux }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux-x64
+          path: artifacts/linux-x64
+
+      - name: Download Linux arm64 artifacts
+        if: ${{ inputs.build_linux }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux-arm64
+          path: artifacts/linux-arm64
+
+      - name: Display structure of downloaded files
+        run: ls -R artifacts
+
+      - name: Generate appcast.xml
+        run: |
+          VERSION="${{ needs.read-version.outputs.version }}"
+          BUILD_NUMBER="${{ needs.read-version.outputs.build_number }}"
+
+          # Read Windows signature metadata (may be empty if secrets not configured)
+          WIN_ED_SIG=""
+          WIN_INSTALLER_SIZE="0"
+          if [ -f artifacts/windows-installer/win-ed-signature.txt ]; then
+            WIN_ED_SIG=$(cat artifacts/windows-installer/win-ed-signature.txt)
+          fi
+          if [ -f artifacts/windows-installer/win-installer-size.txt ]; then
+            WIN_INSTALLER_SIZE=$(cat artifacts/windows-installer/win-installer-size.txt)
+          fi
+
+          cat > appcast.xml << XMLEOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Scrunchee Updates</title>
+              <item>
+                <title>Version ${VERSION}</title>
+                <sparkle:version>${BUILD_NUMBER}</sparkle:version>
+                <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
+          XMLEOF
+
+          # Windows enclosure
+          if [ -n "$WIN_ED_SIG" ]; then
+            cat >> appcast.xml << XMLEOF
+                <enclosure url="https://github.com/migingermohawk/scrunchee/releases/download/${VERSION}/scrunchee-windows-installer-${VERSION}.exe"
+                           length="${WIN_INSTALLER_SIZE}" type="application/octet-stream"
+                           sparkle:edSignature="${WIN_ED_SIG}"
+                           sparkle:installerArguments="/SILENT /SP-"
+                           sparkle:os="windows" />
+          XMLEOF
+          fi
+
+          cat >> appcast.xml << 'XMLEOF'
+              </item>
+            </channel>
+          </rss>
+          XMLEOF
+
+          # Clean up leading whitespace from heredoc indentation
+          sed -i 's/^          //' appcast.xml
+
+          echo "Generated appcast.xml:"
+          cat appcast.xml
+
+      - name: Collect release files
+        id: release-files
+        env:
+          VERSION: ${{ needs.read-version.outputs.version }}
+          BUILD_ANDROID: ${{ inputs.build_android }}
+          BUILD_WINDOWS: ${{ inputs.build_windows }}
+          BUILD_LINUX: ${{ inputs.build_linux }}
+        run: |
+          if [ "$BUILD_WINDOWS" = "true" ]; then
+            WIN_EXE="scrunchee-windows-installer-${VERSION}.exe"
+            if [ -f "artifacts/windows-installer/$WIN_EXE" ]; then
+              (cd artifacts/windows-installer && sha256sum "$WIN_EXE" > "${WIN_EXE}.sha256")
+            fi
+          fi
+          {
+            echo 'files<<EOF'
+            if [ "$BUILD_ANDROID" = "true" ]; then
+              echo "artifacts/android-apk/scrunchee-android-arm64-v8a-${VERSION}.apk"
+              echo "artifacts/android-apk/scrunchee-android-armeabi-v7a-${VERSION}.apk"
+              echo "artifacts/android-apk/scrunchee-android-x86_64-${VERSION}.apk"
+            fi
+            if [ "$BUILD_WINDOWS" = "true" ]; then
+              echo "artifacts/windows-installer/scrunchee-windows-installer-${VERSION}.exe"
+              echo "artifacts/windows-installer/scrunchee-windows-installer-${VERSION}.exe.sha256"
+            fi
+            if [ "$BUILD_LINUX" = "true" ]; then
+              echo 'artifacts/linux-x64/*'
+              echo 'artifacts/linux-arm64/*'
+            fi
+            echo appcast.xml
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          # BACKLOG-E25, 2026-09-04: without an explicit tag_name this fell
+          # through to no tag at all, so every dispatch silently reused and
+          # accumulated onto the SAME single draft release object instead of
+          # creating one per version - confirmed via a real run (stale
+          # pre-BACKLOG-H8 asset filenames were still sitting on a draft
+          # first created 2026-08-29). Must match the bare version string
+          # (no "v" prefix) - the generated appcast.xml's WinSparkle
+          # enclosure URL assumes releases/download/${VERSION}/... exactly.
+          tag_name: ${{ needs.read-version.outputs.version }}
+          files: ${{ steps.release-files.outputs.files }}
+          draft: true
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

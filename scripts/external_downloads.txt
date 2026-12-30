@@ -1,0 +1,13 @@
+# Every file the builds download from outside our repos: name | sha256 | pinned in the build? | restore copy kept? | url
+# scripts/dependency_health.py downloads each one and checks the hash. Hashes recorded 2026-10-23; every download is now also checked by the build itself (BACKLOG-AA75, Feature 59).
+# "yes" = the build itself already checks that hash; "no" = nothing in the build checks it yet. "restore copy" = a copy is kept in ~/dependency-health/files (named <first 12 of sha>-<file name>), checked by the health check.
+libmpv-android AAR v1.0.7 (Android player)|d55d440e587b2a9ffb91874d93069460a987be05fe72af8394849983f0df2d7a|yes|yes|https://github.com/edde746/libmpv-android/releases/download/v1.0.7/libmpv-release.aar
+libass 0.18.2 (Android subtitles)|b8306c5d74ad06f4ab467efda8eb88faf2343027b18e8ba5d08d65da9fcf3116|yes|yes|https://github.com/edde746/libass/releases/download/0.18.2/libass-android-0.18.2.zip
+patched Windows Flutter engine 3.47.1|8ce715978b50cee636bacfca018ad2d5bfc53d6509e2b49c1a167266f2b16877|yes|yes|https://github.com/edde746/flutter-plezy/releases/download/windows-v3.47.1/flutter-plezy-windows-3.47.1.zip
+dovi_tool 2.3.1 source (libdovi)|090888c35da017e290614b70108653ea975034c23b48ddd459538a1a6e4cc05a|yes|no|https://github.com/quietvoid/dovi_tool/archive/refs/tags/2.3.1.tar.gz
+WinSparkle 0.9.2|2a5facf5a22056edf7afc4d0a4bf05620b7aa7cc1619c3078b281e374cdb9996|yes|no|https://github.com/vslavik/winsparkle/releases/download/v0.9.2/WinSparkle-0.9.2.zip
+SDL3 3.2.8|7f8ff5c8246db4145301bc122601a5f8cef25ee2c326eddb3e88668849c61ddf|yes|no|https://github.com/libsdl-org/SDL/releases/download/release-3.2.8/SDL3-3.2.8.zip
+simdutf 6.4.2|9fe4d6f515724a55c8de88fee4463e0890a1abe2267cda13c4b5d245d58039e6|yes|no|https://github.com/simdutf/simdutf/releases/download/v6.4.2/singleheader.zip
+googletest 1.11.0 (auto_updater_windows tests only)|353571c2440176ded91c2de6d6cd88ddd41401d14692ec1f99e35d013feda55a|yes|no|https://github.com/google/googletest/archive/release-1.11.0.zip
+libmpv for Windows x64 (mpv-player-windows 20251228)|db71a7236d04b1d039b73d75988c72ad3b349cfa97f2c9bbbec100a4c499a600|yes|no|https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20251228-git-a58dd8a.7z/download
+libmpv for Windows ARM64 (mpv-player-windows 20251228)|a8d3efac4a655367eaa562cb30737f498fe174ff347271f4c46b4313db35f432|yes|no|https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-aarch64-20251228-git-a58dd8a.7z/download

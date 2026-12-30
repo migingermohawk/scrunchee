@@ -1,0 +1,85 @@
+{
+  "_about": "Where each copied-in package in packages/ came from, and what to watch upstream. Read by scripts/dependency_health.py. 'since' is the commit or release date of what was copied; github sources list commits after it, pubdev sources compare the released version. Update an entry when you refresh a package from upstream.",
+  "packages": [
+    {
+      "package": "background_downloader",
+      "vendored": "9.6.2 + edde746 fixes, commit 7c341be73df8a6a5ddccb06124807ac250a32bc1",
+      "since": "2026-10-15T12:21:55Z",
+      "watch": [
+        {
+          "type": "github",
+          "repo": "edde746/background_downloader",
+          "branch": "main"
+        },
+        {
+          "type": "pubdev",
+          "name": "background_downloader",
+          "version": "9.6.2"
+        }
+      ]
+    },
+    {
+      "package": "os_media_controls",
+      "vendored": "edde746/media_controls commit a27208e641790029ac54d825b97508575caee1a7 (version 0.3.0)",
+      "since": "2026-09-03T05:14:53Z",
+      "watch": [
+        {
+          "type": "github",
+          "repo": "edde746/media_controls",
+          "branch": "main"
+        }
+      ]
+    },
+    {
+      "package": "universal_gamepad",
+      "vendored": "pub.dev 1.5.8 (edde746/universal_gamepad commit a2029730726e012a15150adab7b15fc45ea3b286)",
+      "since": "2026-07-12T18:48:35Z",
+      "watch": [
+        {
+          "type": "github",
+          "repo": "edde746/universal_gamepad",
+          "branch": "main"
+        },
+        {
+          "type": "pubdev",
+          "name": "universal_gamepad",
+          "version": "1.5.8"
+        }
+      ]
+    },
+    {
+      "package": "win_http",
+      "vendored": "pub.dev 0.2.3 (edde746/win_http commit 9a1ebf8dd6041b523bbf45aceb5c59fc969227b7)",
+      "since": "2026-10-07T20:22:20Z",
+      "watch": [
+        {
+          "type": "github",
+          "repo": "edde746/win_http",
+          "branch": "master"
+        },
+        {
+          "type": "pubdev",
+          "name": "win_http",
+          "version": "0.2.3"
+        }
+      ]
+    },
+    {
+      "package": "auto_updater (+ auto_updater_platform_interface, auto_updater_windows)",
+      "vendored": "edde746/auto_updater commit 9e150f71e17495b7361aedbe6df22e89ad52c254",
+      "since": "2026-03-09T13:38:34Z",
+      "watch": [
+        {
+          "type": "github",
+          "repo": "edde746/auto_updater",
+          "branch": "main"
+        },
+        {
+          "type": "github",
+          "repo": "leanflutter/auto_updater",
+          "branch": "main"
+        }
+      ]
+    }
+  ]
+}

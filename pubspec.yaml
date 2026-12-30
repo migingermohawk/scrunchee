@@ -1,0 +1,111 @@
+name: scrunchee
+description: "Your Jellyfin library and Seerr requests, on TV, phone and desktop"
+publish_to: "none"
+version: 1.0.0+448
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: ^0.20.2
+  json_annotation: ^4.9.0
+  shared_preferences: ^2.5.4
+  cached_network_image_ce: 4.6.4
+  http: ^1.2.0
+  url_launcher: ^6.3.0
+  uuid: ^4.4.0
+  window_manager: ^0.5.1
+  logger: ^2.7.0
+  package_info_plus: ^9.0.0
+  device_info_plus: ^12.3.0
+  provider: ^6.1.2
+  flex_color_picker: ^3.8.0
+  qr_flutter: ^4.1.0
+  slang: ^4.14.0
+  slang_flutter: ^4.14.0
+  duration: ^4.0.3
+  connectivity_plus: ^7.3.1
+  os_media_controls:
+    path: packages/os_media_controls
+  rate_limiter: ^1.0.0
+  wakelock_plus: ^1.5.2
+  path_provider: ^2.1.0
+  path: ^1.9.0
+  universal_gamepad:
+    path: packages/universal_gamepad
+  drift: ^2.31.0
+  sqlite3_flutter_libs: ^0.5.42
+  crypto: ^3.0.7
+  cryptography: ^2.9.0
+  file_picker: ^10.3.10
+  saf_util: ^2.0.0
+  saf_stream: ^2.0.0
+  material_symbols_icons: ^4.2906.0
+  web_socket_channel: ^3.0.1
+  flutter_svg: ^2.2.3
+  lottie: ^3.3.1
+  fl_chart: ^1.2.0
+  # Copied into the app (BACKLOG-L1/AA37): edde746's fork at b4d36f88, whose
+  # history was rewritten upstream so it can't be cloned fresh any more.
+  # See packages/background_downloader/README.md.
+  background_downloader:
+    path: packages/background_downloader
+  auto_updater:
+    path: packages/auto_updater
+  cronet_http: ^1.6.0
+  win_http:
+    path: packages/win_http
+  collection: ^1.18.0
+  freezed_annotation: ^3.1.0
+  xml: ^6.6.1
+  string_similarity: ^2.2.0
+  share_plus: ^11.1.0
+  speech_to_text: ^7.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  fake_async: ^1.3.3
+  build_runner: ^2.13.0
+  json_serializable: ^6.7.1
+  slang_build_runner: ^4.14.0
+  dart_code_linter: ^4.0.2
+  drift_dev: ^2.28.3
+  shared_preferences_platform_interface: ^2.4.0
+  path_provider_platform_interface: ^2.1.0
+  plugin_platform_interface: ^2.1.0
+  freezed: ^3.2.5
+
+dependency_overrides:
+  auto_updater_platform_interface:
+    path: packages/auto_updater_platform_interface
+  auto_updater_windows:
+    path: packages/auto_updater_windows
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/scrunchee.png
+    - assets/scrunchee_adaptive_foreground.svg
+    - assets/splash.json
+    - assets/plex_chevron.svg
+    - assets/jellyfin_icon.svg
+    - assets/trakt_circlemark.svg
+    - assets/simkl_mark.svg
+    - assets/scrob_mark.png
+    - assets/go-noto-current-regular.ttf
+    - assets/shaders/nvscaler/
+    - assets/shaders/artcnn/
+    - assets/shaders/anime4k/
+    - assets/player_icons/
+    - assets/rating_icons/
+
+  fonts:
+    # The player's subtitle font (SubtitleFontLoader), for the subtitle preview (UI-21).
+    - family: Go Noto Current
+      fonts:
+        - asset: assets/go-noto-current-regular.ttf

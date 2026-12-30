@@ -1,0 +1,17 @@
+# Forgejo pull-mirrors of the upstream repos (BACKLOG-AA74). One per line: name|upstream repo.
+# They live in the private Forgejo org below; they exist only on Forgejo, not on GitHub.
+# org=upstream-mirrors
+libmpv-android|edde746/libmpv-android
+mpv-build|edde746/mpv-build
+libass|edde746/libass
+libdovi-builds|edde746/libdovi-builds
+dovi_tool|quietvoid/dovi_tool
+flutter-plezy|edde746/flutter-plezy
+plus_plugins|edde746/plus_plugins
+wakelock_plus|edde746/wakelock_plus
+material_symbols_icons|edde746/material_symbols_icons
+background_downloader|edde746/background_downloader
+media_controls|edde746/media_controls
+universal_gamepad|edde746/universal_gamepad
+win_http|edde746/win_http
+auto_updater|edde746/auto_updater

@@ -1,0 +1,32 @@
+name: Dependency health
+
+# Dependency health check (BACKLOG-L1): verifies that every file the builds
+# download is still there and unchanged, and lists what upstream has published
+# for the packages copied into packages/. See scripts/dependency_health.py.
+#
+# MANUAL ONLY, on purpose (user, 2026-10-23), including after the repository
+# goes public: GitHub's CI minutes on the private repo are limited, and the
+# scheduled run belongs on Forgejo (dev-server cron today, a Forgejo Actions
+# runner later, BACKLOG-AA76). Run it here only with "Run workflow", or locally
+# with `scripts/dependency_health.py`. No artifacts are uploaded; the result is
+# the job summary.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check downloads and upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/dependency_health.py --summary "$RUNNER_TEMP/health.md"
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/health.md" ]; then cat "$RUNNER_TEMP/health.md" >> "$GITHUB_STEP_SUMMARY"; fi
