@@ -1130,8 +1130,7 @@
     "cacheLimit": "Limite cache",
     "speed": "Velocità",
     "player": "Player",
-    "memory": "Memoria",
-    "uiFps": "FPS UI"
+    "memory": "Memoria"
   },
   "externalPlayer": {
     "title": "Lettore esterno",

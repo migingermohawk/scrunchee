@@ -1344,7 +1344,6 @@ class _TranslationsPerformanceOverlayZh extends TranslationsPerformanceOverlayEn
 	@override String get speed => '速度';
 	@override String get player => '播放器';
 	@override String get memory => '内存';
-	@override String get uiFps => 'UI FPS';
 }
 
 // Path: externalPlayer
@@ -2892,7 +2891,6 @@ extension on TranslationsZh {
 			'performanceOverlay.speed' => '速度',
 			'performanceOverlay.player' => '播放器',
 			'performanceOverlay.memory' => '内存',
-			'performanceOverlay.uiFps' => 'UI FPS',
 			'externalPlayer.title' => '外部播放器',
 			'externalPlayer.useExternalPlayer' => '使用外部播放器',
 			'externalPlayer.useExternalPlayerDescription' => '在其他应用中打开视频',

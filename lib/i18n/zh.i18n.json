@@ -1130,8 +1130,7 @@
     "cacheLimit": "缓存限制",
     "speed": "速度",
     "player": "播放器",
-    "memory": "内存",
-    "uiFps": "UI FPS"
+    "memory": "内存"
   },
   "externalPlayer": {
     "title": "外部播放器",

@@ -1130,8 +1130,7 @@
     "cacheLimit": "Cachegrænse",
     "speed": "Hastighed",
     "player": "Afspiller",
-    "memory": "Hukommelse",
-    "uiFps": "UI FPS"
+    "memory": "Hukommelse"
   },
   "externalPlayer": {
     "title": "Ekstern afspiller",

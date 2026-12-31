@@ -1130,8 +1130,7 @@
     "cacheLimit": "Límite de caché",
     "speed": "Velocidad",
     "player": "Reproductor",
-    "memory": "Memoria",
-    "uiFps": "FPS UI"
+    "memory": "Memoria"
   },
   "externalPlayer": {
     "title": "Reproductor externo",

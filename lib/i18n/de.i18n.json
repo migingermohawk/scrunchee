@@ -1130,8 +1130,7 @@
     "cacheLimit": "Cache-Limit",
     "speed": "Geschwindigkeit",
     "player": "Player",
-    "memory": "Speicher",
-    "uiFps": "UI-FPS"
+    "memory": "Speicher"
   },
   "externalPlayer": {
     "title": "Externer Player",

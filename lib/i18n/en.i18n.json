@@ -1834,7 +1834,7 @@
     "speed": "Speed",
     "player": "Player",
     "memory": "Memory",
-    "uiFps": "UI FPS"
+    "uiFps": "App redraws"
   },
   "externalPlayer": {
     "title": "External player",

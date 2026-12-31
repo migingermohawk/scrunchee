@@ -1344,7 +1344,6 @@ class _TranslationsPerformanceOverlayKo extends TranslationsPerformanceOverlayEn
 	@override String get speed => '속도';
 	@override String get player => '플레이어';
 	@override String get memory => '메모리';
-	@override String get uiFps => 'UI FPS';
 }
 
 // Path: externalPlayer
@@ -2892,7 +2891,6 @@ extension on TranslationsKo {
 			'performanceOverlay.speed' => '속도',
 			'performanceOverlay.player' => '플레이어',
 			'performanceOverlay.memory' => '메모리',
-			'performanceOverlay.uiFps' => 'UI FPS',
 			'externalPlayer.title' => '외부 플레이어',
 			'externalPlayer.useExternalPlayer' => '외부 플레이어 사용',
 			'externalPlayer.useExternalPlayerDescription' => '동영상을 다른 앱에서 열기',

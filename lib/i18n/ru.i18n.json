@@ -1130,8 +1130,7 @@
     "cacheLimit": "Лимит кэша",
     "speed": "Скорость",
     "player": "Плеер",
-    "memory": "Память",
-    "uiFps": "UI FPS"
+    "memory": "Память"
   },
   "externalPlayer": {
     "title": "Внешний плеер",

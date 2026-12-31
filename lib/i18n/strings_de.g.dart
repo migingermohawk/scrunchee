@@ -1344,7 +1344,6 @@ class _TranslationsPerformanceOverlayDe extends TranslationsPerformanceOverlayEn
 	@override String get speed => 'Geschwindigkeit';
 	@override String get player => 'Player';
 	@override String get memory => 'Speicher';
-	@override String get uiFps => 'UI-FPS';
 }
 
 // Path: externalPlayer
@@ -2892,7 +2891,6 @@ extension on TranslationsDe {
 			'performanceOverlay.speed' => 'Geschwindigkeit',
 			'performanceOverlay.player' => 'Player',
 			'performanceOverlay.memory' => 'Speicher',
-			'performanceOverlay.uiFps' => 'UI-FPS',
 			'externalPlayer.title' => 'Externer Player',
 			'externalPlayer.useExternalPlayer' => 'Externen Player verwenden',
 			'externalPlayer.useExternalPlayerDescription' => 'Videos in einer anderen App öffnen',

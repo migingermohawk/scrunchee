@@ -1084,6 +1084,7 @@ class GuideTabState extends State<GuideTab> with MountedSetStateMixin, WidgetsBi
         }),
       ],
     );
+    if (!mounted) return;
     if (value == null) {
       _guideFocusNode.requestFocus();
       return;

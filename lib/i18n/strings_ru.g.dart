@@ -1344,7 +1344,6 @@ class _TranslationsPerformanceOverlayRu extends TranslationsPerformanceOverlayEn
 	@override String get speed => 'Скорость';
 	@override String get player => 'Плеер';
 	@override String get memory => 'Память';
-	@override String get uiFps => 'UI FPS';
 }
 
 // Path: externalPlayer
@@ -2892,7 +2891,6 @@ extension on TranslationsRu {
 			'performanceOverlay.speed' => 'Скорость',
 			'performanceOverlay.player' => 'Плеер',
 			'performanceOverlay.memory' => 'Память',
-			'performanceOverlay.uiFps' => 'UI FPS',
 			'externalPlayer.title' => 'Внешний плеер',
 			'externalPlayer.useExternalPlayer' => 'Использовать внешний плеер',
 			'externalPlayer.useExternalPlayerDescription' => 'Открывать видео в другом приложении',

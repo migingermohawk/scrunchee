@@ -295,7 +295,7 @@ class _ContextLandingScreenState extends State<ContextLandingScreen> {
     if (serverId != null && personId != null) {
       try {
         final ids = await context.getMediaClientForServer(ServerId(serverId)).fetchExternalIds(personId);
-        if (ids?.tmdb != null) return ids!.tmdb;
+        if (ids.tmdb != null) return ids.tmdb;
       } catch (e) {
         appLogger.d('ContextLandingScreen: no external ids for person $personId: $e');
       }

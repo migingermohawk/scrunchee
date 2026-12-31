@@ -10,11 +10,6 @@ analyzer:
     - linux/**
     # Copies of other people's packages, kept as they are upstream.
     - packages/**
-  errors:
-    # dart_code_linter has no version for the new plugin system yet.
-    analysis_options_deprecated_plugins: ignore
-  plugins:
-    - dart_code_linter
 
 linter:
   rules:
@@ -26,6 +21,9 @@ linter:
     prefer_final_in_for_each: true
     avoid_print: true
 
+# Not part of `flutter analyze`: as an add-on there it reports a different list each run, and some of its type checks
+# are wrong. CI runs its unused-code and unused-files commands instead. To go through these rules by hand:
+#   dart run dart_code_linter:metrics analyze lib
 dart_code_linter:
   extends:
     - package:dart_code_linter/presets/recommended.yaml

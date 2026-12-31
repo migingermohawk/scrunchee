@@ -5054,8 +5054,8 @@ class TranslationsPerformanceOverlayEn {
 	/// en: 'Memory'
 	String get memory => 'Memory';
 
-	/// en: 'UI FPS'
-	String get uiFps => 'UI FPS';
+	/// en: 'App redraws'
+	String get uiFps => 'App redraws';
 }
 
 // Path: externalPlayer
@@ -9073,7 +9073,7 @@ extension on Translations {
 			'performanceOverlay.speed' => 'Speed',
 			'performanceOverlay.player' => 'Player',
 			'performanceOverlay.memory' => 'Memory',
-			'performanceOverlay.uiFps' => 'UI FPS',
+			'performanceOverlay.uiFps' => 'App redraws',
 			'externalPlayer.title' => 'External player',
 			'externalPlayer.useExternalPlayer' => 'Use external player',
 			'externalPlayer.useExternalPlayerDescription' => 'Open videos in another app',

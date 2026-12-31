@@ -326,7 +326,8 @@ class PerformanceStats {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
-  /// Format UI FPS with 1 decimal place.
+  /// How often the app's own interface redraws, shown as "App redraws":
+  /// not the video's frame rate.
   String get uiFpsFormatted {
     if (uiFps == null) return 'N/A';
     return uiFps!.toStringAsFixed(1);

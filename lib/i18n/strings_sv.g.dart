@@ -1344,7 +1344,6 @@ class _TranslationsPerformanceOverlaySv extends TranslationsPerformanceOverlayEn
 	@override String get speed => 'Hastighet';
 	@override String get player => 'Spelare';
 	@override String get memory => 'Minne';
-	@override String get uiFps => 'UI FPS';
 }
 
 // Path: externalPlayer
@@ -2892,7 +2891,6 @@ extension on TranslationsSv {
 			'performanceOverlay.speed' => 'Hastighet',
 			'performanceOverlay.player' => 'Spelare',
 			'performanceOverlay.memory' => 'Minne',
-			'performanceOverlay.uiFps' => 'UI FPS',
 			'externalPlayer.title' => 'Extern spelare',
 			'externalPlayer.useExternalPlayer' => 'Använd extern spelare',
 			'externalPlayer.useExternalPlayerDescription' => 'Öppna videor i en annan app',

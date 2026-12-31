@@ -1130,8 +1130,7 @@
     "cacheLimit": "Cachelimiet",
     "speed": "Snelheid",
     "player": "Speler",
-    "memory": "Geheugen",
-    "uiFps": "UI FPS"
+    "memory": "Geheugen"
   },
   "externalPlayer": {
     "title": "Externe speler",

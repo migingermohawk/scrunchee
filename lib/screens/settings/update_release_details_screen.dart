@@ -241,6 +241,7 @@ class _UpdateReleaseDetailsScreenState extends State<UpdateReleaseDetailsScreen>
       if (mounted) showErrorSnackBar(context, t.update.linuxNotWritable);
       return;
     }
+    if (!mounted) return;
     setState(() {
       _installing = true;
       _downloadProgress = 0;
@@ -302,8 +303,8 @@ class _UpdateReleaseDetailsScreenState extends State<UpdateReleaseDetailsScreen>
     if (asset == null) return;
 
     final canInstall = await ApkUpdateInstallerService.canRequestInstall();
+    if (!mounted) return;
     if (!canInstall) {
-      if (!mounted) return;
       await _promptInstallPermission(context);
       return;
     }
