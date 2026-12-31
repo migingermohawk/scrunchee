@@ -15,6 +15,8 @@ class _Page extends StatefulWidget {
 class _PageState extends State<_Page> {
   int taps = 0;
 
+  void setTaps(int value) => setState(() => taps = value);
+
   @override
   void initState() {
     super.initState();
@@ -56,7 +58,7 @@ void main() {
     await tester.pumpWidget(stack(['home', 'discovery', 'social'], 'discovery'));
     expect(log, ['init home', 'init discovery']);
 
-    keys['discovery']!.currentState!.setState(() => keys['discovery']!.currentState!.taps = 3);
+    keys['discovery']!.currentState!.setTaps(3);
     await tester.pumpWidget(stack(['home', 'discovery', 'social'], 'home'));
     await tester.pumpWidget(stack(['home', 'discovery', 'social'], 'discovery'));
 
@@ -67,7 +69,7 @@ void main() {
 
   testWidgets('a built tab keeps its state when the tab order changes', (tester) async {
     await tester.pumpWidget(stack(['home', 'discovery', 'social'], 'discovery'));
-    keys['discovery']!.currentState!.setState(() => keys['discovery']!.currentState!.taps = 2);
+    keys['discovery']!.currentState!.setTaps(2);
 
     await tester.pumpWidget(stack(['discovery', 'home', 'social'], 'discovery'));
 

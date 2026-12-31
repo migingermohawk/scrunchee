@@ -8,7 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../main.dart' show gitCommit;
+import '../main.dart' show gitCommit, shownBuildNumber;
 import '../utils/app_logger.dart';
 
 /// Local, filesystem-based replacement for Sentry (BACKLOG-E19) — Sentry was
@@ -70,7 +70,9 @@ class CrashLogService {
   Future<String> _describeDevice() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final commitSuffix = gitCommit.isNotEmpty ? ' ${gitCommit.substring(0, 7)}' : '';
-    final buffer = StringBuffer('Scrunchee v${packageInfo.version} (${packageInfo.buildNumber})$commitSuffix\n');
+    final buffer = StringBuffer(
+      'Scrunchee v${packageInfo.version} (${shownBuildNumber(packageInfo.buildNumber)})$commitSuffix\n',
+    );
     final deviceInfo = DeviceInfoPlugin();
     try {
       if (Platform.isAndroid) {

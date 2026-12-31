@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -390,7 +388,7 @@ void main() {
     await tester.pumpAndSettle();
     // On TV the box is typed into with the on-screen keyboard; hand it the words directly.
     final box = tester.widget<FocusableTextField>(find.byType(FocusableTextField));
-    box.controller!.text = 'rewind on';
+    box.controller.text = 'rewind on';
     box.onChanged!('rewind on');
     await tester.pumpAndSettle();
     // The remote is on the result.

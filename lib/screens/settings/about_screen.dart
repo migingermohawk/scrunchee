@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:scrunchee/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../main.dart' show shownBuildNumber;
 import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/centred_sliver.dart';
 import '../../widgets/settings_section.dart';
@@ -36,11 +37,12 @@ class AboutScreen extends StatelessWidget {
         // (common mid-development, before a real version bump) are still
         // distinguishable on the About screen — otherwise there was no way
         // to confirm a freshly-installed APK had actually updated (#29).
+        final buildNumber = shownBuildNumber(info?.buildNumber ?? '');
         final appVersion = info == null
             ? ''
-            : info.buildNumber.isEmpty
+            : buildNumber.isEmpty
             ? info.version
-            : '${info.version}+${info.buildNumber}';
+            : '${info.version}+$buildNumber';
         return FocusedScrollScaffold(
           maxContentWidth: settingsMaxContentWidth,
           title: Text(t.about.title),

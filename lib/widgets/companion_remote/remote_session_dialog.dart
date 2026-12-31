@@ -7,7 +7,6 @@ import '../../providers/companion_remote_provider.dart';
 import '../../services/companion_remote/companion_remote_host_controller.dart';
 import '../../services/companion_remote/companion_remote_visibility.dart';
 import '../../services/settings_service.dart';
-import '../../utils/dialogs.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/key_event_utils.dart';
 import '../app_popup.dart';

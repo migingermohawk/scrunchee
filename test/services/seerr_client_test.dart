@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:scrunchee/exceptions/media_server_exceptions.dart';
 import 'package:scrunchee/media/discover_media_item.dart';
-import 'package:scrunchee/media/seerr_media_detail.dart';
 import 'package:scrunchee/media/seerr_request_options.dart';
 import 'package:scrunchee/services/seerr_client.dart';
 import 'package:scrunchee/utils/media_server_http_client.dart';

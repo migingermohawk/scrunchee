@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../profiles/active_profile_provider.dart';
 import '../theme/mono_tokens.dart';
-import 'app_icon.dart';
 import 'plugin_gated_setting.dart';
 import 'settings_builder.dart';
 import 'settings_target.dart';

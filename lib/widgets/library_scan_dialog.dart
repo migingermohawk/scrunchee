@@ -7,7 +7,6 @@ import '../i18n/strings.g.dart';
 import '../media/media_library.dart';
 import '../services/jellyfin_client.dart';
 import '../services/scrunch_sync_client.dart';
-import '../utils/dialogs.dart';
 import '../utils/provider_extensions.dart';
 import 'app_icon.dart';
 import 'app_popup.dart';

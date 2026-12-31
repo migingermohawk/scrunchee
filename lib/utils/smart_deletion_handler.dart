@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../i18n/strings.g.dart';
 import '../providers/download_provider.dart';
 import '../widgets/deletion_progress_dialog.dart';
-import 'dialogs.dart';
 import '../widgets/app_popup.dart';
 
 class SmartDeletionHandler {

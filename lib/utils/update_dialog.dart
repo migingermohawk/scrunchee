@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../i18n/strings.g.dart';
 import '../screens/settings/update_release_details_screen.dart';
 import '../widgets/dialog_action_button.dart';
-import 'dialogs.dart';
 import '../widgets/app_popup.dart';
 
 /// Small "an update exists" notice. Skip/Install/View-Release-Page all live

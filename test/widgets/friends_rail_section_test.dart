@@ -10,7 +10,6 @@ import 'package:scrunchee/providers/scrob_ratings_provider.dart';
 import 'package:scrunchee/services/settings_service.dart';
 import 'package:scrunchee/theme/mono_theme.dart';
 import 'package:scrunchee/widgets/friends_rail_section.dart';
-import 'package:scrunchee/widgets/overlay_sheet.dart';
 import 'package:scrunchee/widgets/scrob_rating_composer_sheet.dart';
 
 import '../test_helpers/prefs.dart';

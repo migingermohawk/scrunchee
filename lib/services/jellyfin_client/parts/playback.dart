@@ -411,7 +411,7 @@ mixin _JellyfinPlaybackMethods on MediaServerCacheMixin {
     if (sources is! List || sources.length != 1) return null;
     final only = sources.first;
     if (only is! Map || only['Id'] != itemId || only['MediaStreams'] is! List) return null;
-    return raw is Map<String, dynamic> ? raw : Map<String, dynamic>.from(raw);
+    return raw;
   }
 
   /// Direct-stream URL for [itemId]. Best for files the device can play

@@ -259,6 +259,9 @@ Future<bool?> navigateToVideoPlayer(
       reverseTransitionDuration: Duration.zero,
     );
 
+    // Not awaited on purpose: this completes when the player closes, and the
+    // guard below must be released as soon as it has opened.
+    // ignore: unawaited_return_in_try_block
     return usePushReplacement ? navigator.pushReplacement<bool, bool>(route) : navigator.push<bool>(route);
   } finally {
     if (markedInFlight) {

@@ -38,9 +38,8 @@ class TraktCommentActionException implements Exception {
 /// why a write action was rejected instead of a generic failure. Public
 /// (not `_`-prefixed) so it's directly unit-testable, matching this
 /// codebase's existing `xxxForTesting` convention (e.g.
-/// `update_service.dart`'s `selectNewestReleaseForTesting`) — only
-/// [postComment] calls it in real app code.
-@visibleForTesting
+/// `update_service.dart`'s `selectNewestReleaseForTesting`) — the
+/// app itself uses it in [postComment] and `TraktTracker`.
 String? traktValidationMessageForTesting(TrackerApiException e) {
   if (e.statusCode < 400 || e.statusCode >= 500) return null;
   try {

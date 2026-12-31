@@ -92,6 +92,11 @@ const String gitCommit = String.fromEnvironment('GIT_COMMIT');
 // build section / build.yml) so this is always the real, un-mangled number.
 const int appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 0);
 
+/// The build number to show in logs and on the About page. Windows has none to report (its program
+/// file only carries "1.0.0"), so the embedded one stands in there.
+String shownBuildNumber(String platformBuildNumber, {int embedded = appBuildNumber}) =>
+    platformBuildNumber.isEmpty && embedded > 0 ? '$embedded' : platformBuildNumber;
+
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   // Build the semantics tree in debug so Maestro/UI automation can locate
@@ -128,7 +133,7 @@ Future<void> _logVersion() async {
       renderer = ' [$rendererName]';
     }
     appLogger.i(
-      'Scrunchee v${packageInfo.version}+${packageInfo.buildNumber}$commitSuffix$renderer'
+      'Scrunchee v${packageInfo.version}+${shownBuildNumber(packageInfo.buildNumber)}$commitSuffix$renderer'
       ' [effects: ${DevicePerformance.describeSync()}]',
     );
   } catch (e) {

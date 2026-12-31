@@ -662,7 +662,6 @@ mixin _JellyfinBrowseMethods on MediaServerCacheMixin {
   /// enhancement, not core item data, so a failure here should just leave
   /// the cast row empty rather than serving a stale cached cast list or
   /// surfacing an error to the user.
-  @override
   Future<List<MediaRole>> fetchCast(String itemId) async {
     if (isOfflineMode) return const [];
     final response = await _http.get(
@@ -1165,7 +1164,6 @@ mixin _JellyfinBrowseMethods on MediaServerCacheMixin {
   /// without walking the whole series first — that estimate is approximate
   /// (excludes Specials from its running count), so treat [start] as "roughly
   /// here," not exact.
-  @override
   Future<LibraryPage<MediaItem>> fetchClientSideEpisodeQueuePage(
     String seriesId, {
     int? start,
@@ -2083,7 +2081,6 @@ mixin _JellyfinBrowseMethods on MediaServerCacheMixin {
     }
   }
 
-  @override
   /// Feature 47 / BACKLOG-AA30: titles carrying any of [tags], server-wide —
   /// the server's tags include TMDB keywords (NFO Manager's "Tags (TMDB
   /// keywords)" enrichment), so "halloween" finds Halloween-themed titles.

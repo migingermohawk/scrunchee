@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image_ce/cached_network_image.dart';
 
 import '../i18n/strings.g.dart';
 import '../media/discover_media_item.dart';
-import '../services/image_cache_service.dart';
 import '../utils/formatters.dart';
 import '../utils/platform_detector.dart';
 import 'app_icon.dart';

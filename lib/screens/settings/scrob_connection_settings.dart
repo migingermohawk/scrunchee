@@ -10,7 +10,6 @@ import '../../providers/scrob_ratings_provider.dart';
 import '../../providers/scrob_recommendations_provider.dart';
 import '../../services/scrunch_sync_service.dart';
 import '../../services/settings_service.dart';
-import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/dialog_action_button.dart';
 import '../../widgets/plugin_gated_setting.dart';

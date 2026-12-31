@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -41,7 +40,6 @@ import '../../services/tmdb_client.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/content_rating_filter.dart';
 import '../../utils/formatters.dart';
-import '../../utils/grid_size_calculator.dart';
 import '../../utils/layout_constants.dart';
 import '../../utils/platform_detector.dart';
 import '../../utils/snackbar_helper.dart';

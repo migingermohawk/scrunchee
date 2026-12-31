@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:scrunchee/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';

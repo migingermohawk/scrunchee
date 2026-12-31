@@ -61,7 +61,7 @@ class VideoControlsPlaybackExtrasLoader {
     }
     try {
       final settings = await SettingsService.getInstance();
-      return CachedPlaybackMetadataService.fetchPlaybackExtras(
+      return await CachedPlaybackMetadataService.fetchPlaybackExtras(
         backend: metadata.backend,
         cacheServerId: cacheServerId,
         itemId: metadata.id,

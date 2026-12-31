@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scrunchee/navigation/main_screen_scope.dart';
-import 'package:scrunchee/services/navigation_style.dart';
 import 'package:scrunchee/services/settings_service.dart';
 import 'package:scrunchee/utils/platform_detector.dart';
 import 'package:scrunchee/widgets/sidebar_bleed.dart';

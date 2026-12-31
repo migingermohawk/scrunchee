@@ -474,7 +474,7 @@ class ActiveProfileBinder {
         if (servers.isNotEmpty) {
           appLogger.i('ActiveProfileBinder: using cached token for ${profile.displayName} (${servers.length} servers)');
           unawaited(_persistRefreshedServers(account, servers));
-          return _connectFromServers(account, cachedToken, servers, profile.displayName);
+          return await _connectFromServers(account, cachedToken, servers, profile.displayName);
         }
         appLogger.w(
           'ActiveProfileBinder: cached token returned 0 servers for ${profile.displayName} — wiping and re-minting',

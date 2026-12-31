@@ -1,5 +1,4 @@
 import '../media/media_hub.dart';
-import '../media/media_server_client.dart';
 import '../utils/future_extensions.dart';
 import 'jellyfin_client.dart';
 import 'tagged_collection_filter.dart';

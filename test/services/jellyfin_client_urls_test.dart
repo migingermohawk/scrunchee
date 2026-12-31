@@ -1333,7 +1333,7 @@ void main() {
       final scoped = JellyfinClient.forTesting(
         connection: _conn(),
         httpClient: MockClient((request) async {
-          captured = request as http.Request;
+          captured = request;
           return http.Response('', 204);
         }),
       );

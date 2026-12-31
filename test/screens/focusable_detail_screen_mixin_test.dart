@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scrunchee/focus/focusable_action_bar.dart';
 import 'package:scrunchee/mixins/grid_focus_node_mixin.dart';
 import 'package:scrunchee/screens/focusable_detail_screen_mixin.dart';
-import 'package:scrunchee/theme/mono_theme.dart';
 import 'package:scrunchee/utils/platform_detector.dart';
 
 void main() {
@@ -19,9 +18,7 @@ void main() {
 }
 
 class _TestDetailScreen extends StatefulWidget {
-  final VoidCallback? onTopTargetTap;
-
-  const _TestDetailScreen({this.onTopTargetTap});
+  const _TestDetailScreen();
 
   @override
   State<_TestDetailScreen> createState() => _TestDetailScreenState();
@@ -45,13 +42,7 @@ class _TestDetailScreenState extends State<_TestDetailScreen>
   Widget build(BuildContext context) {
     return buildDetailScaffold(
       slivers: [
-        SliverToBoxAdapter(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTopTargetTap,
-            child: const SizedBox(height: 80, child: Text('Top target')),
-          ),
-        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80, child: Text('Top target'))),
         SliverList.builder(
           itemCount: 80,
           itemBuilder: (context, index) => SizedBox(height: 80, child: Text('Row $index')),

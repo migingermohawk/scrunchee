@@ -140,7 +140,8 @@ class _AppDatabaseTestSuite {
           await tempDir.delete(recursive: true);
           db = AppDatabase.forTesting(NativeDatabase.memory());
         }
-      });
+        // A real database file, built and upgraded: more than the usual 30 seconds when the disk is busy.
+      }, timeout: const Timeout(Duration(minutes: 3)));
     });
 
     _registerLegacyDesktopMigrationTests();

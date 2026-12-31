@@ -243,7 +243,6 @@ class _ContextLandingScreenState extends State<ContextLandingScreen> {
 
   Future<_LoadedRow?> _loadLibrarySlice(CatalogLanding landing, LandingLibrarySlice library) async {
     final client = context.getMediaClientForServer(ServerId(library.serverId));
-    if (client == null) return null;
     final page = await client.fetchLibraryPagedContent(
       library.libraryId,
       query: library.baseQuery.copyWith(offset: 0, limit: RowItemLimit.fetchSize(atLeast: 24)),
@@ -270,7 +269,6 @@ class _ContextLandingScreenState extends State<ContextLandingScreen> {
     final personId = landing.libraryPersonId;
     if (serverId == null || personId == null) return null;
     final client = context.getMediaClientForServer(ServerId(serverId));
-    if (client == null) return null;
     final page = await client.fetchPersonMediaPage(personId, start: 0, size: RowItemLimit.fetchSize(atLeast: 24));
     return _LoadedRow(
       page.items,
@@ -296,7 +294,7 @@ class _ContextLandingScreenState extends State<ContextLandingScreen> {
     final personId = landing.libraryPersonId;
     if (serverId != null && personId != null) {
       try {
-        final ids = await context.getMediaClientForServer(ServerId(serverId))?.fetchExternalIds(personId);
+        final ids = await context.getMediaClientForServer(ServerId(serverId)).fetchExternalIds(personId);
         if (ids?.tmdb != null) return ids!.tmdb;
       } catch (e) {
         appLogger.d('ContextLandingScreen: no external ids for person $personId: $e');

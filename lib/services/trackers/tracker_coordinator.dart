@@ -42,7 +42,6 @@ class TrackerCoordinator {
   /// same show reuse the cached IDs. Cleared only on profile switch.
   TrackerIdResolver? _resolver;
   String? _resolverClientKey;
-  String? _activeLibraryGlobalKey;
 
   TrackerContext? _ctx;
   Duration _duration = Duration.zero;
@@ -82,7 +81,6 @@ class TrackerCoordinator {
       return;
     }
 
-    _activeLibraryGlobalKey = libraryGlobalKey;
     final clientKey = client.cacheServerId;
     if (_resolver == null || _resolverClientKey != clientKey) {
       _resolver?.clearCache();
@@ -181,7 +179,6 @@ class TrackerCoordinator {
 
   void _reset() {
     _ctx = null;
-    _activeLibraryGlobalKey = null;
     _duration = Duration.zero;
     _lastPosition = Duration.zero;
     _thresholdCrossed = false;

@@ -54,7 +54,6 @@ import '../widgets/tag_badge.dart';
 import '../services/downloads_availability.dart';
 import '../services/tag_rules.dart';
 import '../utils/tag_rule_download.dart';
-import '../utils/media_label_matcher.dart';
 import '../i18n/strings.g.dart';
 import '../widgets/optimized_media_image.dart';
 import '../utils/media_image_helper.dart';
@@ -75,7 +74,6 @@ import '../services/watch_actions.dart';
 import '../services/watch_state/watch_state_service.dart';
 import '../services/watch_state/watch_state_snackbar.dart';
 import '../widgets/settings_builder.dart';
-import '../utils/grid_size_calculator.dart';
 import '../utils/layout_constants.dart';
 import '../models/trakt/trakt_ids.dart';
 import '../providers/download_provider.dart';
@@ -1063,14 +1061,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   bool _commentsAvailable = false;
   bool _friendsActivityAvailable = false;
   bool _scrobRatingsConnected = false;
-
-  /// Get the responsive card width used by seasons/extras/cast rows.
-  /// Uses the shared grid size calculator for consistency with library grids.
-  double _getResponsiveCardWidth() {
-    final density = SettingsService.instance.read(SettingsService.libraryDensity);
-    final availableWidth = MediaQuery.sizeOf(context).width;
-    return GridSizeCalculator.getCellWidth(availableWidth, context, density);
-  }
 
   IconData _getRelatedHubIcon(MediaHub hub) {
     final lower = hub.title.toLowerCase();

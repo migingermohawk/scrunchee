@@ -2421,7 +2421,7 @@ class PlexClient
   /// Get all collections for a library section.
   Future<List<PlexMetadataDto>> _getLibraryCollections(String sectionId) async {
     try {
-      return _fetchAllPages((start, size, abort) {
+      return await _fetchAllPages((start, size, abort) {
         return _getLibraryCollectionsPage(sectionId, start: start, size: size, abort: abort);
       });
     } catch (e, st) {

@@ -15,7 +15,6 @@ import '../../utils/dialogs.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
-import '../../widgets/loading_indicator_box.dart';
 import '../../widgets/overlay_sheet.dart';
 
 /// Whether the signed-in person may manage other people's requests: cancel or refresh anyone's,

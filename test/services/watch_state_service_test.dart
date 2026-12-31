@@ -108,7 +108,7 @@ class _FakeTracker extends TrackerBase {
   @override
   final String displayName;
   @override
-  final Set<TrackerCapability> capabilities;
+  final Set<TrackerCapability> capabilities = const {TrackerCapability.watchState, TrackerCapability.scrobble};
   @override
   final bool prefersWholeShow;
   @override
@@ -120,7 +120,6 @@ class _FakeTracker extends TrackerBase {
   _FakeTracker(
     this.service, {
     String? displayName,
-    this.capabilities = const {TrackerCapability.watchState, TrackerCapability.scrobble},
     this.prefersWholeShow = true,
     this.isConnected = true,
     this.delay = Duration.zero,

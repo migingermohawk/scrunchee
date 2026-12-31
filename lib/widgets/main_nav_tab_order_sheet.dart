@@ -16,8 +16,6 @@ import '../navigation/navigation_tabs.dart';
 import '../profiles/active_profile_provider.dart';
 import '../services/scrunch_sync_service.dart';
 import '../services/settings_service.dart';
-import '../utils/dialogs.dart';
-import '../utils/platform_detector.dart';
 import 'app_icon.dart';
 import 'overlay_sheet.dart';
 import 'app_popup.dart';
@@ -64,7 +62,7 @@ class _MainNavTabOrderSheetState extends State<_MainNavTabOrderSheet> {
   // profiles sharing one device — falls back to the old global pref
   // otherwise, same idiom used throughout runScrunchSync.
   StringListPref get _orderPref =>
-      _profileId == null ? SettingsService.mainNavTabOrder : SettingsService.mainNavTabOrderForProfile(_profileId!);
+      _profileId == null ? SettingsService.mainNavTabOrder : SettingsService.mainNavTabOrderForProfile(_profileId);
 
   int _focusedIndex = 0;
   int? _movingIndex;

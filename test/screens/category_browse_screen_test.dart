@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final item in items) {
-      expect(find.text(item.title!), findsOneWidget);
+      expect(find.text(item.title), findsOneWidget);
     }
   });
 
@@ -193,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final item in items) {
-      expect(find.text(item.title!), findsOneWidget);
+      expect(find.text(item.title), findsOneWidget);
     }
     // No crash/hang from a null fetchPage — totalSize settles at exactly
     // the initial items, not a growing "there might be more" estimate.

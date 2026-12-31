@@ -38,7 +38,6 @@ import '../providers/download_provider.dart';
 import '../providers/multi_server_provider.dart';
 import '../profiles/active_profile_provider.dart';
 import '../profiles/profile.dart';
-import '../services/jellyfin_client.dart';
 import '../utils/provider_extensions.dart';
 import '../utils/app_logger.dart';
 import '../utils/library_refresh_notifier.dart';
@@ -622,8 +621,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       switch (selected) {
         case 'discover_watch':
         case 'discover_unwatch':
-          // Not _executeAction: its refresh callback targets the stand-in's
-          // id, which no server knows.
+          // No refresh callback: it would target the stand-in's id, which no
+          // server knows.
           final watched = selected == 'discover_watch';
           final result = await WatchActions.setDiscoverWatched(context, discoverItem!, watched: watched);
           if (context.mounted) showWatchStateResult(context, result, watched: watched);
@@ -918,10 +917,6 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // is still accessible programmatically via showContextMenu().
     return widget.child;
   }
-
-  /// setState for the part files: it is protected on State, so they call
-  /// this instead (the same as the video player's parts).
-  void _setMenuState(VoidCallback fn) => setState(fn);
 }
 
 /// Marks a subtree whose Discovery items may offer Cancel Request in their

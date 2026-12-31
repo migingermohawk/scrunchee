@@ -1,47 +1,26 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:scrunchee/services/download_storage_service.dart';
 import 'package:scrunchee/services/download_manager_service.dart';
 import 'package:scrunchee/providers/download_provider.dart';
-import 'package:scrunchee/connection/connection.dart';
 import 'package:scrunchee/connection/connection_registry.dart';
 import 'package:scrunchee/database/app_database.dart';
 import 'package:scrunchee/i18n/strings.g.dart';
 import 'package:scrunchee/media/media_backend.dart';
 import 'package:scrunchee/media/media_item.dart';
 import 'package:scrunchee/media/media_kind.dart';
-import 'package:scrunchee/metadata_edit/metadata_edit_adapters.dart';
-import 'package:scrunchee/models/plex/plex_home_user.dart';
-import 'package:scrunchee/profiles/profile.dart';
 import 'package:scrunchee/profiles/active_profile_provider.dart';
 import 'package:scrunchee/profiles/jellyfin_public_users_service.dart';
 import 'package:scrunchee/profiles/plex_home_service.dart';
 import 'package:scrunchee/profiles/profile_connection_registry.dart';
 import 'package:scrunchee/profiles/profile_registry.dart';
-import 'package:scrunchee/providers/discover_watched_cache.dart';
 import 'package:scrunchee/providers/multi_server_provider.dart';
 import 'package:scrunchee/services/data_aggregation_service.dart';
-import 'package:scrunchee/services/jellyfin_client.dart';
 import 'package:scrunchee/services/multi_server_manager.dart';
 import 'package:scrunchee/theme/mono_theme.dart';
-import 'package:scrunchee/connection/request_service_registry.dart';
-import 'package:scrunchee/media/discover_media_item.dart';
-import 'package:scrunchee/profiles/profile_request_service_registry.dart';
-import 'package:scrunchee/providers/seerr_provider.dart';
-import 'package:scrunchee/utils/platform_detector.dart';
 import 'package:scrunchee/widgets/media_context_menu.dart';
 import 'package:provider/provider.dart';
-import 'package:scrunchee/services/hide_watched_scope.dart';
-import 'package:scrunchee/services/settings_service.dart';
-import 'package:scrunchee/services/trackers/tracker_constants.dart';
-import 'package:scrunchee/services/trackers/tracker_settings.dart';
-import 'package:scrunchee/media/media_hub.dart';
-import 'package:scrunchee/widgets/hub_row_list.dart';
-
-import '../test_helpers/prefs.dart';
 
 /// Feature 73: Continue Watching's long-press menu leads with the title's own page.
 void main() {

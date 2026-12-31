@@ -14,7 +14,7 @@ import '../../focus/focusable_action_bar.dart';
 import '../../focus/key_event_utils.dart';
 import '../../i18n/strings.g.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
-import '../../main.dart' show gitCommit;
+import '../../main.dart' show gitCommit, shownBuildNumber;
 import '../../services/crash_log_service.dart';
 import '../../services/device_performance.dart';
 import '../../services/forgejo_issue_service.dart';
@@ -67,7 +67,9 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
     final deviceInfo = DeviceInfoPlugin();
     final buffer = StringBuffer();
     final commitSuffix = gitCommit.isNotEmpty ? ' ${gitCommit.substring(0, 7)}' : '';
-    buffer.writeln('${t.app.title} v${packageInfo.version} (${packageInfo.buildNumber})$commitSuffix');
+    buffer.writeln(
+      '${t.app.title} v${packageInfo.version} (${shownBuildNumber(packageInfo.buildNumber)})$commitSuffix',
+    );
 
     if (Platform.isAndroid) {
       final info = await deviceInfo.androidInfo;
@@ -185,7 +187,9 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       }
       final packageInfo = await PackageInfo.fromPlatform();
       final dir = await getTemporaryDirectory();
-      final file = File(p.join(dir.path, 'scrunchee-logs-${packageInfo.version}+${packageInfo.buildNumber}.txt'));
+      final file = File(
+        p.join(dir.path, 'scrunchee-logs-${packageInfo.version}+${shownBuildNumber(packageInfo.buildNumber)}.txt'),
+      );
       await file.writeAsString(_formatAllLogs());
       if (!mounted) return;
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
@@ -201,7 +205,8 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       await ForgejoIssueService.uploadLogAsIssue(
         // Platform in the title too, not just the body, so it's visible in
         // the issue list at a glance without opening each one (2026-09-05).
-        title: 'Log from Scrunchee v${packageInfo.version}+${packageInfo.buildNumber} (${Platform.operatingSystem})',
+        title:
+            'Log from Scrunchee v${packageInfo.version}+${shownBuildNumber(packageInfo.buildNumber)} (${Platform.operatingSystem})',
         body: _formatAllLogs(),
       );
       if (!mounted) return;

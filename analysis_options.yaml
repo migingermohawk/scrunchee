@@ -8,6 +8,11 @@ analyzer:
     - android/**
     - windows/**
     - linux/**
+    # Copies of other people's packages, kept as they are upstream.
+    - packages/**
+  errors:
+    # dart_code_linter has no version for the new plugin system yet.
+    analysis_options_deprecated_plugins: ignore
   plugins:
     - dart_code_linter
 

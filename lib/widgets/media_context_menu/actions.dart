@@ -12,21 +12,6 @@ extension _MediaContextMenuActions on MediaContextMenuState {
     widget.onListRefresh?.call();
   }
 
-  /// Execute an action with error handling and refresh
-  Future<void> _executeAction(BuildContext context, Future<void> Function() action, String successMessage) async {
-    try {
-      await action();
-      if (context.mounted) {
-        showSuccessSnackBar(context, successMessage);
-        _notifyRefresh(_itemId());
-      }
-    } catch (e) {
-      if (context.mounted) {
-        showErrorSnackBar(context, t.messages.errorLoading(error: e.toString()));
-      }
-    }
-  }
-
   Future<void> _handleUnmatch(BuildContext context, MediaItem item) async {
     final confirmed = await showConfirmDialog(
       context,

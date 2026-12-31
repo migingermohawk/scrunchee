@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:scrunchee/connection/request_service_registry.dart';
 import 'package:scrunchee/database/app_database.dart';
-import 'package:scrunchee/media/discover_media_item.dart';
 import 'package:scrunchee/profiles/profile_request_service_registry.dart';
 import 'package:scrunchee/providers/seerr_provider.dart';
 import 'package:scrunchee/services/seerr_client.dart';

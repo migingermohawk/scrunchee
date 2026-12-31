@@ -82,20 +82,6 @@ const _playlist = MediaPlaylist(
   serverName: 'Server',
 );
 
-List<MediaItem> _mediaItems(int count) {
-  return List.generate(
-    count,
-    (index) => MediaItem(
-      id: 'item_$index',
-      backend: MediaBackend.plex,
-      kind: MediaKind.movie,
-      title: 'Item $index',
-      serverId: 'server_1',
-      serverName: 'Server',
-    ),
-  );
-}
-
 Future<_PlaylistHarness> _createHarness(List<MediaItem> items) async {
   await SettingsService.getInstance();
 

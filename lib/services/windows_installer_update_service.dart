@@ -38,7 +38,6 @@ class WindowsInstallerUpdateService {
   /// The SHA-256 in a checksum file (`<hex>  <name>`, as `sha256sum` writes
   /// it, or just `<hex>`), lower case, or null when it isn't one or names
   /// another file.
-  @visibleForTesting
   static String? parseChecksum(String text, String installerName) {
     final line = const LineSplitter().convert(text.trim()).firstOrNull?.trim() ?? '';
     final parts = line.split(RegExp(r'\s+'));

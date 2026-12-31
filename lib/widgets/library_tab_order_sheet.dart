@@ -12,8 +12,6 @@ import '../focus/key_event_utils.dart';
 import '../i18n/strings.g.dart';
 import '../media/library_tab_type.dart';
 import '../services/settings_service.dart';
-import '../utils/dialogs.dart';
-import '../utils/platform_detector.dart';
 import 'app_icon.dart';
 import 'overlay_sheet.dart';
 import 'app_popup.dart';

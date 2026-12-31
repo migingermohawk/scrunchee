@@ -108,7 +108,7 @@ class SpeechToTextVoiceSearch implements VoiceSearch {
     if (_useSystemDialog) return _systemDialog();
     try {
       final available = await _speech.initialize(onStatus: _onStatus, onError: _onError);
-      if (!available) return _fallBackOrGiveUp('not available');
+      if (!available) return await _fallBackOrGiveUp('not available');
       await _speech.listen(
         onResult: (result) {
           if (result.recognizedWords.isNotEmpty) _heardWords = true;

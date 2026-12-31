@@ -544,16 +544,6 @@ void main() {
       expect(provider.debugCryptoProfileId, isNull);
     });
   });
-}
-
-PlexAccountConnection _plexAccount(String id, String clientIdentifier) {
-  return PlexAccountConnection(
-    id: id,
-    accountToken: 'token-$id',
-    clientIdentifier: clientIdentifier,
-    accountLabel: id,
-    createdAt: DateTime(2026, 1, 1),
-  );
 
   group('CompanionRemoteProvider — Feature 77 identities', () {
     Future<
@@ -696,6 +686,16 @@ PlexAccountConnection _plexAccount(String id, String clientIdentifier) {
       expect(provider.debugCryptoConnectionIds, ['jf-a', 'paired:pair-1']);
     });
   });
+}
+
+PlexAccountConnection _plexAccount(String id, String clientIdentifier) {
+  return PlexAccountConnection(
+    id: id,
+    accountToken: 'token-$id',
+    clientIdentifier: clientIdentifier,
+    accountLabel: id,
+    createdAt: DateTime(2026, 1, 1),
+  );
 }
 
 JellyfinConnection _jellyfinConnection(String id) {

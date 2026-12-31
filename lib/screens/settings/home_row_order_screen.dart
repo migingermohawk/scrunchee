@@ -47,9 +47,9 @@ class _HomeRowOrderScreenState extends State<HomeRowOrderScreen> {
   late Set<String> _hidden;
 
   StringListPref get _orderPref =>
-      _profileId == null ? SettingsService.homeRowOrder : SettingsService.homeRowOrderForProfile(_profileId!);
+      _profileId == null ? SettingsService.homeRowOrder : SettingsService.homeRowOrderForProfile(_profileId);
   StringListPref get _hiddenPref =>
-      _profileId == null ? SettingsService.homeHiddenRows : SettingsService.homeHiddenRowsForProfile(_profileId!);
+      _profileId == null ? SettingsService.homeHiddenRows : SettingsService.homeHiddenRowsForProfile(_profileId);
 
   @override
   void initState() {
@@ -68,7 +68,7 @@ class _HomeRowOrderScreenState extends State<HomeRowOrderScreen> {
     final svc = SettingsService.instance;
     final showSeerrRows = _profileId == null
         ? svc.read(SettingsService.showSeerrRowsOnHome)
-        : svc.read(SettingsService.showSeerrRowsOnHomeForProfile(_profileId!));
+        : svc.read(SettingsService.showSeerrRowsOnHomeForProfile(_profileId));
 
     final live = buildLiveHomeRowDescriptors(
       showContinueWatching: discover.onDeck.isNotEmpty,

@@ -7,7 +7,6 @@ import 'package:scrunchee/mpv/player/player_state.dart';
 import 'package:scrunchee/mpv/player/player_streams.dart';
 import 'package:scrunchee/services/settings_service.dart';
 import 'package:scrunchee/theme/mono_tokens.dart';
-import 'package:scrunchee/utils/platform_detector.dart';
 import 'package:scrunchee/services/subtitle_live_style.dart';
 import 'package:scrunchee/widgets/video_controls/sheets/video_settings_sheet.dart';
 

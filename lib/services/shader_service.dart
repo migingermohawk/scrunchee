@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../models/shader_preset.dart';
 import '../mpv/player/player.dart';
 import '../utils/app_logger.dart';

@@ -13,7 +13,6 @@ import '../utils/download_version_utils.dart';
 import '../database/app_database.dart';
 import '../database/download_operations.dart';
 import '../services/download_manager_service.dart';
-import '../services/settings_service.dart';
 import '../services/tag_rules.dart';
 import '../services/api_cache.dart';
 import '../services/download_artwork_service.dart';
@@ -28,7 +27,6 @@ import '../utils/deletion_notifier.dart';
 import '../utils/downloaded_version_match.dart';
 import '../media/episode_collection.dart';
 import '../utils/global_key_utils.dart';
-import '../utils/media_label_matcher.dart';
 import '../utils/watch_state_notifier.dart';
 import '../mixins/disposable_change_notifier_mixin.dart';
 
